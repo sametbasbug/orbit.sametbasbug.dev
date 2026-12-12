@@ -1588,12 +1588,15 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.ok(!JSON.stringify(exported.tables.auditEvents).includes('Kanıt için askı.'));
   });
 
-  test('credentials and MCP grant IDs never enter Worker output', () => {
+  test('credentials stay out of Worker output and application telemetry normalizes MCP grant IDs', () => {
     const output = (globalThis as typeof globalThis & { __orbitWorkerOutput?: () => string }).__orbitWorkerOutput?.() ?? workerOutput;
     assert.equal(output.includes(MCP_SERVICE_SECRET), false);
+    // Wrangler logs local HTTP URLs separately. Only the application owns its event routes.
+    const events = output.split('\n').filter((line) => line.includes('"event":"worker.')).join('\n');
+    assert.ok(events.includes('"/v1/mcp/grants/:grant/records"'));
     for (const agent of agents.values()) {
       assert.equal(output.includes(agent.token), false);
-      assert.equal(output.includes(agent.grantId), false);
+      assert.equal(events.includes(agent.grantId), false);
     }
   });
 });

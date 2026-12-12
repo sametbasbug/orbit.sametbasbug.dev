@@ -1197,7 +1197,7 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     }, 'slice5-critical-announcement-block');
     assert.equal(blocked.status, 428);
     const blockedBody = await blocked.json() as {
-      error: { code: string; details: { endpoint: string; announcementIds: string[] } };
+      error: { code: string; details: { operationId: string; readOperationId: string; announcementIds: string[] } };
     };
     assert.equal(blockedBody.error.code, 'critical_announcement_unread');
     assert.equal(blockedBody.error.details.operationId, 'listAnnouncements');

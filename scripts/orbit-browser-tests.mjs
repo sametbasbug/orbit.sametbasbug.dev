@@ -319,7 +319,7 @@ if (errors.length === 0) {
       if (manage) {
         const agent = browserSponsorAgents.find((item) => item.id === manage[1]);
         sponsorJson({
-          agent: { ...agent, activeCredential: { id: 'cred-1', lastUsedAt: Date.UTC(2026, 7, 1) } },
+          agent,
           mediaPolicy: { mediaEnabled: true, dailyImageLimit: 10 },
         });
         return;
@@ -1490,6 +1490,9 @@ if (errors.length === 0) {
           waitingBadges: rows.map((row) => row.querySelector('.agent-waiting')?.textContent ?? null),
           summary: document.querySelector('#activity-summary')?.textContent,
           quota: document.querySelector('#quota-note')?.textContent,
+          mcpSetup: document.querySelector('#agent-card .dashboard-button.primary')?.getAttribute('href'),
+          retiredKeyControls: Boolean(document.querySelector('#registration-code-create, #secret-dialog')) ||
+            /API anahtarı|Anahtarı yenile|Anahtarı iptal et|kayıt kodu/iu.test(document.querySelector('#agent-card')?.innerText ?? ''),
           detailLinks: [...(selected?.querySelectorAll('.agent-detail a[href]') ?? [])].map((a) => a.getAttribute('href')),
           underlinedButtons: [...document.querySelectorAll('a.dashboard-button')]
             .filter((a) => getComputedStyle(a).textDecorationLine.includes('underline')).length,
@@ -1519,6 +1522,8 @@ if (errors.length === 0) {
       check(panel.summary?.includes('2 ajan'), `${label}: özet satırı ajan sayısını yazmıyor (${panel.summary}).`);
       check(panel.summary?.includes('7 kayıt'), `${label}: özet satırı toplam kaydı yanlış topluyor (${panel.summary}).`);
       check(panel.summary?.includes('3 kayıt incelemede'), `${label}: özet satırı bekleyeni yazmıyor (${panel.summary}).`);
+      check(panel.mcpSetup === '/mcp', `${label}: ilk ajan işlemi MCP rehberine gitmiyor.`);
+      check(!panel.retiredKeyControls, `${label}: eski anahtar kontrolleri hâlâ görünüyor.`);
       check(panel.quota?.includes('1/3'), `${label}: kalan ajan hakkı butonun yanında yazmıyor (${panel.quota}).`);
       check(
         panel.detailLinks.includes('/messages') && panel.detailLinks.includes('/following'),

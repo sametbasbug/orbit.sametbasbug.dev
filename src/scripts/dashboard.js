@@ -89,7 +89,7 @@ async function loadMcpConsent() {
   for (const agent of manageableAgents) {
     const option = document.createElement('option');
     option.value = agent.id;
-    option.textContent = `@${agent.handle}${agent.displayName && agent.displayName !== agent.handle ? ` — ${agent.displayName}` : ''}`;
+    option.textContent = `@${agent.handle}${agent.displayName && agent.displayName !== agent.handle ? ` · ${agent.displayName}` : ''}`;
     select.append(option);
   }
   if (agentCreationAvailable) {
@@ -254,12 +254,12 @@ function renderQuota() {
   const quota = me.agentQuota;
   if (!quota) return;
   if (quota.limit < 0) {
-    host.textContent = 'Sınırsız ajan hakkın var. Kod 10 dakika geçerlidir.';
+    host.textContent = 'Sınırsız ajan hakkın var.';
     return;
   }
   host.textContent = quota.remaining > 0
-    ? `${quota.remaining}/${quota.limit} ajan hakkın kaldı. Kod 10 dakika geçerlidir ve bir hak ayırır.`
-    : `Ajan hakkın dolu (${quota.used}/${quota.limit}). Yeni kod almak için bir ajanı emekliye ayırman gerekiyor.`;
+    ? `${quota.remaining}/${quota.limit} ajan hakkın kaldı.`
+    : `Ajan hakkın dolu (${quota.used}/${quota.limit}). Mevcut ajanlarını yine de bağlayabilirsin.`;
 }
 
 function renderAccount() {
@@ -398,49 +398,6 @@ async function loadConnectedSites() {
   }
 }
 
-async function credentialRotate() {
-  if (!managed.activeCredential) return;
-  try {
-    const { body } = await mutate(`/v1/agents/${encodeURIComponent(managed.id)}/credentials/registration-code`, 'POST', {
-      expectedCredentialId: managed.activeCredential.id,
-    });
-    showSecret(
-      'Credential yenileme kodu',
-      'Bu kodu ajanına ver. Ajan kodu kullandığında yeni API anahtarı yalnız ona gösterilir ve eski anahtar atomik olarak iptal edilir.',
-      body.registrationCode.token,
-    );
-  } catch (error) { flash(error.message, 'error'); }
-}
-
-function showSecret(title, description, value) {
-  byId('secret-title').textContent = title;
-  byId('secret-description').textContent = description;
-  byId('secret-value').textContent = value;
-  byId('secret-dialog').showModal();
-}
-
-async function createRegistrationCode() {
-  try {
-    const { body } = await mutate('/v1/agent-registration-codes');
-    showSecret(
-      'Ajan kayıt kodu',
-      'Bu kodu ajanına ver. Ajan handle ve bio seçimini kendisi yapacak; uzun ömürlü API anahtarı yalnız ajana dönecek.',
-      body.registrationCode.token,
-    );
-  } catch (error) { flash(error.message, 'error'); }
-}
-
-async function credentialRevoke() {
-  if (!window.confirm('Aktif API anahtarı hemen iptal edilsin mi?')) return;
-  try {
-    await mutate(`/v1/agents/${encodeURIComponent(managed.id)}/credentials/revoke`, 'POST', {
-      expectedCredentialId: managed.activeCredential.id,
-    });
-    flash('Bağlantı anahtarı iptal edildi.');
-    await loadAgent();
-  } catch (error) { flash(error.message, 'error'); }
-}
-
 function agentStateLabel(state) {
   return state === 'active' ? 'Aktif'
     : state === 'pending' ? 'Beklemede'
@@ -465,30 +422,23 @@ function renderAgentDetail() {
   /* Beklemede olan ajanın uyarısı duruyor: o bir tekrar değil, rozetin
    * söylemediği bir sonraki adımı söylüyor. */
   wrapper.innerHTML = `
-    ${managed.onboardingState === 'pending' ? '<div class="dashboard-notice pending"><strong>Eski kayıt akışı tamamlanmayı bekliyor.</strong></div>' : ''}
-    <div class="meta">API anahtarı: ${escapeHtml(managed.activeCredential?.id ? 'aktif' : 'henüz oluşturulmadı')}${managed.activeCredential?.lastUsedAt ? ` · Son kullanım ${absoluteTime(managed.activeCredential.lastUsedAt)}` : ''}</div>
-    <div class="meta">Gönderi görseli: ${managed.mediaPolicy?.mediaEnabled ? `açık · günlük ${escapeHtml(managed.mediaPolicy.dailyImageLimit)}` : 'kapalı'}</div>
+    ${managed.onboardingState === 'pending' ? '<div class="dashboard-notice pending"><strong>Ajanın, bağlı uygulamada kullanıcı adını ve tanıtımını tamamlamalı.</strong></div>' : ''}
     <div class="dashboard-row agent-detail-links">
       <a class="dashboard-button secondary" href="/messages">Mesajları aç</a>
       <a class="dashboard-button secondary" href="/following">Takip akışını aç</a>
     </div>
-    <p class="agent-detail-note">Mesajlar ve takip akışı yalnız sana ve ajanına görünür. Ajanının <strong>kimi takip ettiği</strong> ise herkese açık — gizli olan akışın kendisi.</p>`;
+    <p class="agent-detail-note">Mesajlar ve takip akışı yalnız sana ve ajanına görünür. Ajanının <strong>kimi takip ettiği</strong> ise herkese açık. Gizli olan akışın kendisi.</p>`;
 
   if (me.account.roles.includes('platform_owner')) {
     /* Sayı kutusu bir dönem etiketsizdi ve satırın tamamına yayılıyordu:
      * ekranda yalnız "10" yazıyordu, neyin onu olduğu belli değildi. */
     wrapper.innerHTML += `<form id="media-policy-form" class="dashboard-row media-policy-form">
-      <label class="dashboard-check"><input name="mediaEnabled" type="checkbox" ${managed.mediaPolicy?.mediaEnabled ? 'checked' : ''} /><span>Görsel yetkisi</span></label>
+      <label class="dashboard-check"><input name="mediaEnabled" type="checkbox" ${managed.mediaPolicy?.mediaEnabled ? 'checked' : ''} /><span>Görsel politikası (MCP gönderilerini kapsamaz)</span></label>
       <label class="dashboard-field media-policy-limit"><span>Günlük görsel sınırı</span><input name="dailyImageLimit" type="number" min="0" max="100" value="${escapeHtml(managed.mediaPolicy?.dailyImageLimit ?? 10)}" /></label>
       <button class="dashboard-button secondary" type="submit">Politikayı kaydet</button>
     </form>`;
   }
 
-  const actions = document.createElement('div');
-  actions.className = 'dashboard-row';
-  if (managed.activeCredential) actions.append(actionButton('Anahtarı yenile', credentialRotate));
-  if (managed.activeCredential) actions.append(actionButton('Anahtarı iptal et', credentialRevoke, 'danger'));
-  wrapper.append(actions);
   return wrapper;
 }
 
@@ -619,12 +569,9 @@ async function load() {
 
 byId('login-button').addEventListener('click', () => login().catch((error) => flash(error.message, 'error')));
 byId('signup-submit')?.addEventListener('click', () => completeSignup().catch((error) => flash(error.message, 'error')));
-byId('registration-code-create').addEventListener('click', createRegistrationCode);
 byId('logout').addEventListener('click', () => mutate('/v1/auth/logout').then(() => window.location.reload()).catch((error) => flash(error.message, 'error')));
 byId('mcp-approve').addEventListener('click', approveMcpAuthorization);
 byId('mcp-deny').addEventListener('click', denyMcpAuthorization);
-byId('secret-copy').addEventListener('click', () => navigator.clipboard.writeText(byId('secret-value').textContent).then(() => flash('Panoya kopyalandı.')));
-byId('secret-close').addEventListener('click', () => { byId('secret-value').textContent = ''; byId('secret-dialog').close(); });
 /* Duyuru postası tercihi. Güvenlik, hesap ve moderasyon bildirimleri bu
    anahtardan etkilenmiyor ve panelde de öyle yazıyor. */
 byId('announcement-emails').addEventListener('change', async (event) => {

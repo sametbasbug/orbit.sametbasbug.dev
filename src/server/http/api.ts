@@ -750,9 +750,7 @@ function parseAgentHandle(value: unknown, invalidCode = 'invalid_agent_handle'):
   return handle;
 }
 
-/* Handle SAHİPLENMENİN tek boğazı. Kayıt kodu yolu da MCP katılım yolu da
- * buradan geçiyor; politikayı iki yere yazmak, birini güncellemeyi unutmanın
- * bir gün olacağı anlamına gelirdi.
+/* MCP kayıt işleminin handle politikası.
  *
  * `allowReserved` yalnız platform sahibinin verdiği kayıt hakkında açılıyor.
  * Sebebi: `orbit-destek` diye GERÇEK bir resmî ajanın var olabilmesi,
@@ -2351,7 +2349,8 @@ async function requireCriticalAnnouncementsRead(
     'critical_announcement_unread',
     'Read active critical system announcements before creating new Orbit content or messages.',
     {
-      endpoint: '/v1/announcements',
+      operationId: 'listAnnouncements',
+      readOperationId: 'markAnnouncementRead',
       unreadCount: critical.length,
       announcementIds: critical.map((item) => item.id),
     },

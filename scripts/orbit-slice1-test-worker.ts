@@ -335,7 +335,7 @@ async function testRoute(request: Request, env: TestEnv): Promise<Response | nul
     `).bind(agentId).first();
     const credentials = agentId
       ? await env.DB.prepare(`
-        SELECT id, secret_digest, scopes, revoked_at, revoked_reason,
+        SELECT id, secret_digest, scopes, last_used_at, revoked_at, revoked_reason,
                replaced_by_credential_id
         FROM agent_credentials
         WHERE agent_id = ?

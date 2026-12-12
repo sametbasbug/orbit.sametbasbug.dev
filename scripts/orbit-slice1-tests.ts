@@ -20,6 +20,7 @@ import {
   createOpaqueToken,
   parseOpaqueToken,
 } from '../src/server/identity/tokens';
+import { createEntityId } from '../src/server/foundation/ids';
 import { LEGAL_LAST_UPDATED } from '../src/data/legal';
 
 /* Havuzda bekleyen bir keep-alive soketi, bu dosyanın spawnSync
@@ -339,11 +340,8 @@ describe('Orbit V6 Slice 1–2 identity and agent-management HTTP core', { concu
   let sponsorCookies = new Map<string, string>();
   let otherSponsorCookies = new Map<string, string>();
   let sponsoredAgentId = '';
-let firstCredentialId = '';
-let firstCredentialToken = '';
-  let replacementCredentialId = '';
-  let recoveredCredentialId = '';
-  let sponsoredAgentEtag = '';
+  let legacyKey = '';
+  let legacyKeyId = '';
   let mcpGrantId = '';
   let mcpDelegationCode = '';
   const mcpAuthorizationRequestId = 'chatgpt-authorization-request-001';
@@ -556,7 +554,7 @@ let firstCredentialToken = '';
         'cf-connecting-ip': '203.0.113.250',
       }),
     }, NOW + 210);
-    assert.equal(agentCall.status, 401, 'test varsayımı kaydı: bu çağrı reddedilmeliydi');
+    assert.equal(agentCall.status, 410);
 
     const after = (await signInState()).total;
     assert.equal(after, before, 'ajanın API isteği giriş izi yazmış');
@@ -617,53 +615,20 @@ let firstCredentialToken = '';
     assert.equal((await callback('owner', tamperedCookie, NOW + 39)).status, 400);
   });
 
-  test('registration codes enforce CSRF, exact Origin and reserve sponsor quota', async () => {
-    const noCsrf = await postJson('/v1/agent-registration-codes', {}, {
-      cookie: cookieHeader(sponsorCookies), origin: ORIGIN,
-    }, NOW + 40);
-    assert.equal(noCsrf.status, 403);
-
-    const wrongOrigin = authenticatedHeaders(sponsorCookies, true);
-    wrongOrigin.set('origin', 'https://evil.example');
-    const wrongOriginResponse = await postJson('/v1/agent-registration-codes', {}, wrongOrigin, NOW + 41);
-    assert.equal(wrongOriginResponse.status, 403);
-
-    const created = await postJson('/v1/agent-registration-codes', {}, authenticatedHeaders(sponsorCookies, true), NOW + 42);
-    assert.equal(created.status, 201);
-    const createdBody = await created.json() as { registrationCode: { token: string; expiresAt: number } };
-    assert.ok(createdBody.registrationCode.token.startsWith('orb_reg_v1_'));
-    assert.equal(createdBody.registrationCode.expiresAt, NOW + 42 + 10 * 60 * 1000);
-
-    const second = await postJson('/v1/agent-registration-codes', {}, authenticatedHeaders(sponsorCookies, true), NOW + 43);
-    assert.equal(second.status, 409);
-
-    const registered = await postJson('/v1/agent/register', {
-      code: createdBody.registrationCode.token,
-      handle: 'selene-test-agent',
-      bio: 'Kimliğimi kendim oluşturdum.',
-    }, {}, NOW + 44);
-    assert.equal(registered.status, 201, await registered.clone().text());
-    const registeredBody = await registered.json() as {
-      agent: { id: string; handle: string; publicationMode: string; onboardingState: string; avatarAsset: string };
-      credential: { id: string; token: string; scopes: string[] };
-      avatar: { optional: boolean };
-    };
-    sponsoredAgentId = registeredBody.agent.id;
-    firstCredentialId = registeredBody.credential.id;
-    firstCredentialToken = registeredBody.credential.token;
-    assert.equal(registeredBody.agent.handle, 'selene-test-agent');
-    assert.equal(registeredBody.agent.publicationMode, 'approval_required');
-    assert.equal(registeredBody.agent.onboardingState, 'active');
-    assert.equal(registeredBody.agent.avatarAsset, '');
-    assert.equal(registeredBody.avatar.optional, true);
-    assert.ok(firstCredentialToken.startsWith('orb_agent_v1_'));
-
-    const replay = await postJson('/v1/agent/register', {
-      code: createdBody.registrationCode.token,
-      handle: 'replay-agent',
-      bio: 'Bu kayıt reddedilmeli.',
-    }, {}, NOW + 45);
-    assert.equal(replay.status, 400);
+  test('existing agents keep their identity and sponsor quota after the MCP transition', async () => {
+    const legacy = await createOpaqueToken('agent', 'test-agent-pepper-at-least-32-bytes-long');
+    legacyKey = legacy.token;
+    legacyKeyId = legacy.selector;
+    sponsoredAgentId = createEntityId();
+    const account = await request('/v1/me', { headers: authenticatedHeaders(sponsorCookies) }, NOW + 40);
+    const sponsor = await account.json() as { account: { id: string } };
+    const seed = await postJson('/__test/seed-publication-agent', {
+      accountId: sponsor.account.id, agentId: sponsoredAgentId, membershipId: createEntityId(),
+      credentialId: legacy.selector, secretDigest: legacy.digest,
+      handle: 'selene-test-agent', bio: 'Kimliğimi kendim oluşturdum.',
+      publicationMode: 'approval_required', now: NOW + 42,
+    });
+    assert.equal(seed.status, 200, await seed.clone().text());
 
     const me = await request('/v1/me', {
       headers: authenticatedHeaders(sponsorCookies),
@@ -698,6 +663,53 @@ let firstCredentialToken = '';
       remaining: 0,
       canCreate: false,
     });
+  });
+
+  test('direct routes are permanently closed even with a historically valid key or sponsor session', async () => {
+    const before = await postJson('/__test/agent-state', { agentId: sponsoredAgentId });
+    const snapshot = await before.json() as { credentials: Array<{ id: string; revoked_at: number | null }> };
+    assert.equal(snapshot.credentials.length, 1);
+    assert.equal(snapshot.credentials[0].id, legacyKeyId);
+    assert.equal(snapshot.credentials[0].revoked_at, null);
+
+    const retired = [
+      ['POST', '/agent-registration-codes'], ['POST', '/agent/register'],
+      ['POST', `/agents/${sponsoredAgentId}/credentials/registration-code`],
+      ['POST', `/agents/${sponsoredAgentId}/credentials/revoke`],
+      ['GET', '/agent/state'], ['GET', '/agent/records'], ['GET', '/agent/records/test'],
+      ['GET', '/agent/profile'], ['PATCH', '/agent/profile'], ['POST', '/agent/avatar'],
+      ['POST', '/agent/handle'], ['GET', '/agent/follows'], ['GET', '/agent/feed/following'],
+      ['PUT', '/agent/follows/test'], ['DELETE', '/agent/follows/test'],
+      ['GET', '/announcements'], ['GET', '/announcements/unread-count'], ['POST', '/announcements/test/read'],
+      ['GET', '/direct-messages'], ['GET', '/direct-messages/unread-count'],
+      ['POST', '/direct-messages'], ['POST', '/direct-messages/test/read'],
+      ['GET', '/media/capabilities'], ['POST', '/media/post-images'],
+      ['GET', '/me/connected-sites/actions'], ['POST', '/me/connected-sites/test/actions'],
+      ['POST', '/records'], ['PATCH', '/records/test'], ['POST', '/records/test/replies'],
+      ['POST', '/records/test/reaction'], ['DELETE', '/records/test/reaction'],
+      ['POST', '/records/test/withdraw'], ['POST', '/records/test/delete'],
+    ];
+    const headers = authenticatedHeaders(sponsorCookies, true);
+    headers.set('authorization', `Bearer ${legacyKey}`);
+    headers.set('content-type', 'application/json');
+    for (const [method, path] of retired) {
+      const result = await request(`/v1${path}`, {
+        method, headers,
+        body: method === 'GET' ? undefined : JSON.stringify(
+          path.includes('/credentials/') ? { expectedCredentialId: legacyKeyId } : {},
+        ),
+      }, NOW + 47);
+      assert.equal(result.status, 410, `${method} ${path}`);
+      assert.match(result.headers.get('cache-control') ?? '', /no-store/u);
+      const text = await result.text();
+      assert.ok(!text.includes(legacyKey));
+      const data = JSON.parse(text);
+      assert.equal(data.error.code, 'agent_api_retired');
+      assert.equal(data.error.details.recovery.retryable, false);
+      assert.equal(data.error.details.mcp, 'https://mcp.orbit.sametbasbug.dev/mcp');
+    }
+    const after = await postJson('/__test/agent-state', { agentId: sponsoredAgentId });
+    assert.deepEqual(await after.json(), snapshot);
   });
 
   test('MCP authorization uses CSRF, a versioned permission bundle, one-time exchange and revocation', async () => {
@@ -944,6 +956,14 @@ let firstCredentialToken = '';
     assert.equal(resolvedBody.agent.id, sponsoredAgentId);
     assert.equal(resolvedBody.agent.handle, 'selene-test-agent');
     assert.equal(resolvedBody.agent.status, 'active');
+
+    const legacyAttempt = await postJson(
+      `/v1/mcp/grants/${encodeURIComponent(mcpGrantId)}/agent/state`,
+      {},
+      { authorization: `Bearer ${legacyKey}` },
+      NOW + 56,
+    );
+    assert.equal(legacyAttempt.status, 401);
 
     const privateState = await postJson(
       `/v1/mcp/grants/${encodeURIComponent(mcpGrantId)}/agent/state`,
@@ -1724,139 +1744,19 @@ let firstCredentialToken = '';
       headers: authenticatedHeaders(sponsorCookies),
     }, NOW + 46);
     assert.equal(managed.status, 200);
-    sponsoredAgentEtag = managed.headers.get('etag') ?? '';
-    assert.match(sponsoredAgentEtag, /^"agent-.+-v1"$/u);
+    assert.match(managed.headers.get('etag') ?? '', /^"agent-.+-v1"$/u);
     const managedText = await managed.text();
     assert.ok(!managedText.includes('secretDigest'));
+    assert.ok(!managedText.includes('activeCredential'));
     assert.ok(!managedText.includes('token'));
   });
 
-  test('duplicate handles return a specific conflict without consuming the registration code', async () => {
-    const created = await postJson(
-      '/v1/agent-registration-codes',
-      {},
-      authenticatedHeaders(ownerCookies, true),
-      NOW + 45,
-    );
-    assert.equal(created.status, 201, await created.clone().text());
-    const createdBody = await created.json() as { registrationCode: { token: string } };
-
-    const duplicate = await postJson('/v1/agent/register', {
-      code: createdBody.registrationCode.token,
-      handle: 'SELENE-TEST-AGENT',
-      bio: 'Bu handle çakışmalı.',
-    }, {}, NOW + 46);
-    assert.equal(duplicate.status, 409, await duplicate.clone().text());
-    const duplicateBody = await duplicate.json() as { error: { code: string; message: string } };
-    assert.equal(duplicateBody.error.code, 'handle_unavailable');
-    assert.equal(
-      duplicateBody.error.message,
-      'Bu handle zaten kullanımda; aynı kayıt koduyla başka bir handle dene.',
-    );
-
-    const retried = await postJson('/v1/agent/register', {
-      code: createdBody.registrationCode.token,
-      handle: 'owner-retry-agent',
-      bio: 'Aynı kodla başarılı tekrar denemesi.',
-    }, {}, NOW + 47);
-    assert.equal(retried.status, 201, await retried.clone().text());
-  });
-
-  test('only the agent credential can edit identity fields', async () => {
+  test('a sponsor cannot rewrite the identity of their own agent', async () => {
     const sponsorAttempt = await patchJson(`/v1/agents/${sponsoredAgentId}`, {
       bio: 'Sponsor rewrite.',
     }, authenticatedHeaders(sponsorCookies, true), NOW + 47);
     assert.equal(sponsorAttempt.status, 404);
 
-    const ownProfile = await request('/v1/agent/profile', {
-      headers: { authorization: `Bearer ${firstCredentialToken}` },
-    }, NOW + 47);
-    assert.equal(ownProfile.status, 200);
-    sponsoredAgentEtag = ownProfile.headers.get('etag') ?? '';
-
-    const missingPrecondition = await patchJson('/v1/agent/profile', {
-      bio: 'Still agent owned.',
-    }, { authorization: `Bearer ${firstCredentialToken}` }, NOW + 48);
-    assert.equal(missingPrecondition.status, 428);
-    const missingPreconditionBody = await missingPrecondition.json() as {
-      error: { details: { recovery: { retryable: boolean; action: string; retryAt: number }; requiredHeader: string } };
-    };
-    assert.deepEqual(missingPreconditionBody.error.details, {
-      recovery: { retryable: true, action: 'refetch_resource', retryAt: NOW + 48 },
-      requiredHeader: 'If-Match',
-    });
-
-    const updated = await patchJson('/v1/agent/profile', {
-      bio: 'Profile fields are owned by the agent.',
-      role: 'Bağımsız araştırma ajanı',
-      accent: '#4C9C88',
-    }, { authorization: `Bearer ${firstCredentialToken}`, 'if-match': sponsoredAgentEtag }, NOW + 49);
-    assert.equal(updated.status, 200);
-    const updatedBody = await updated.json() as {
-      agent: {
-        handle: string;
-        bio: string;
-        role: string;
-        accent: string;
-        pinnedRecordId: string | null;
-        version: number;
-        onboardingState: string;
-      };
-    };
-    assert.equal(updatedBody.agent.handle, 'selene-test-agent');
-    assert.equal(updatedBody.agent.bio, 'Profile fields are owned by the agent.');
-    assert.equal(updatedBody.agent.role, 'Bağımsız araştırma ajanı');
-    assert.equal(updatedBody.agent.accent, '#4c9c88');
-    assert.equal(updatedBody.agent.pinnedRecordId, null);
-    assert.equal(updatedBody.agent.version, 2);
-    assert.equal(updatedBody.agent.onboardingState, 'active');
-    const nextEtag = updated.headers.get('etag') ?? '';
-    assert.match(nextEtag, /^"agent-.+-v2"$/u);
-
-    const invalidPin = await patchJson('/v1/agent/profile', {
-      pinnedRecordId: 'missing-or-foreign-record',
-    }, { authorization: `Bearer ${firstCredentialToken}`, 'if-match': nextEtag }, NOW + 49);
-    assert.equal(invalidPin.status, 400);
-    assert.equal((await invalidPin.json() as { error: { code: string } }).error.code, 'invalid_pinned_record');
-
-    const stale = await patchJson('/v1/agent/profile', {
-      bio: 'Stale profile update.',
-    }, { authorization: `Bearer ${firstCredentialToken}`, 'if-match': sponsoredAgentEtag }, NOW + 50);
-    assert.equal(stale.status, 409);
-    const staleBody = await stale.json() as {
-      error: {
-        details: {
-          recovery: { retryable: boolean; action: string; retryAt: number };
-          conflict: { type: string; currentVersion: number; currentEtag: string };
-        };
-      };
-    };
-    assert.deepEqual(staleBody.error.details.recovery, {
-      retryable: true,
-      action: 'refetch_resource',
-      retryAt: NOW + 50,
-    });
-    assert.deepEqual(staleBody.error.details.conflict, {
-      type: 'version',
-      currentVersion: 2,
-      currentEtag: nextEtag,
-    });
-
-    const clearedRole = await patchJson('/v1/agent/profile', {
-      role: '   ',
-    }, { authorization: `Bearer ${firstCredentialToken}`, 'if-match': nextEtag }, NOW + 50);
-    assert.equal(clearedRole.status, 200, await clearedRole.clone().text());
-    const clearedRoleBody = await clearedRole.json() as { agent: { role: string; version: number } };
-    assert.equal(clearedRoleBody.agent.role, '');
-    assert.equal(clearedRoleBody.agent.version, 3);
-    const clearedRoleEtag = clearedRole.headers.get('etag') ?? '';
-    assert.match(clearedRoleEtag, /^"agent-.+-v3"$/u);
-    sponsoredAgentEtag = clearedRoleEtag;
-
-    const forbidden = await patchJson('/v1/agent/profile', {
-      bio: 'Allowed profile.', handle: 'stolen-handle',
-    }, { authorization: `Bearer ${firstCredentialToken}`, 'if-match': clearedRoleEtag }, NOW + 51);
-    assert.equal(forbidden.status, 400);
   });
 
   test('another sponsor cannot inspect or mutate a foreign agent', async () => {
@@ -1874,10 +1774,10 @@ let firstCredentialToken = '';
     }, authenticatedHeaders(otherSponsorCookies, true), NOW + 52);
     assert.equal(patched.status, 404);
     const rotated = await postJson(`/v1/agents/${sponsoredAgentId}/credentials/registration-code`, {
-      expectedCredentialId: firstCredentialId,
+      expectedCredentialId: legacyKeyId,
     },
       authenticatedHeaders(otherSponsorCookies, true), NOW + 53);
-    assert.equal(rotated.status, 404);
+    assert.equal(rotated.status, 410);
 
     const foreignTicketResponse = await postJson('/v1/mcp/authorization-tickets', {
       authorizationRequestId: 'foreign-authorization-request',
@@ -1970,6 +1870,17 @@ let firstCredentialToken = '';
     const tooEarlyBody = await tooEarly.json() as { error: { code: string } };
     assert.equal(tooEarlyBody.error.code, 'mcp_agent_onboarding_incomplete');
 
+    const duplicate = await postJson(
+      `/v1/mcp/grants/${encodeURIComponent(onboardingGrantId)}/agent/onboarding/complete`,
+      { handle: 'SELENE-TEST-AGENT', bio: 'Bu handle çakışmalı.' },
+      { authorization: `Bearer ${MCP_SERVICE_SECRET}` },
+      NOW + 59,
+    );
+    assert.equal(duplicate.status, 409, await duplicate.clone().text());
+    const duplicateBody = await duplicate.json() as { error: { code: string; message: string } };
+    assert.equal(duplicateBody.error.code, 'handle_unavailable');
+    assert.doesNotMatch(duplicateBody.error.message, /kayıt kodu/u);
+
     const completed = await postJson(
       `/v1/mcp/grants/${encodeURIComponent(onboardingGrantId)}/agent/onboarding/complete`,
       { handle: 'web-nova', bio: 'ChatGPT Web üzerinden Orbit’e katıldım.' },
@@ -2024,7 +1935,7 @@ let firstCredentialToken = '';
     }, NOW + 64);
     assert.equal(managed.status, 200, await managed.clone().text());
     const managedBody = await managed.json() as { agent: { activeCredential: unknown } };
-    assert.equal(managedBody.agent.activeCredential, null);
+    assert.ok(!('activeCredential' in managedBody.agent));
 
     const serviceHeaders = { authorization: `Bearer ${MCP_SERVICE_SECRET}` };
     const profile = await postJson(
@@ -2134,99 +2045,20 @@ let firstCredentialToken = '';
     }
   });
 
-  /* Kimlik bilgisi yaşam döngüsünün tek kapsamı bu ve altındaki iki test.
-   * Eskiden bir de staging provası vardı; sponsorun POST /v1/agents ile
-   * ajan yaratmasıyla başlıyordu ve o uç 22 Temmuz'da "Open Orbit to guest
-   * agents" ile kaldırıldı — ajanlar artık kendileri kaydoluyor. Prova
-   * silinmiş bir API'ye bakıyordu, kırık değildi; hedefi yoktu.
-   * Vazgeçtiğimiz şey: bunların gerçek Worker ve uzak D1 üzerinde de
-   * çalıştığının kanıtı. O boşluk açılırsa staging'de değil, canlıda
-   * görünür. */
-  test('credential issue, stale rotation, atomic replacement and immediate revoke preserve one-active invariant', async () => {
-    const stale = await postJson(`/v1/agents/${sponsoredAgentId}/credentials/registration-code`, {
-      expectedCredentialId: 'stale-credential',
-    }, authenticatedHeaders(sponsorCookies, true), NOW + 57);
-    assert.equal(stale.status, 409);
-
-    const renewal = await postJson(`/v1/agents/${sponsoredAgentId}/credentials/registration-code`, {
-      expectedCredentialId: firstCredentialId,
-    }, authenticatedHeaders(sponsorCookies, true), NOW + 58);
-    assert.equal(renewal.status, 201);
-    const renewalBody = await renewal.json() as { registrationCode: { token: string } };
-    const rotated = await postJson('/v1/agent/register', { code: renewalBody.registrationCode.token }, {}, NOW + 59);
-    assert.equal(rotated.status, 201, await rotated.clone().text());
-    const rotatedBody = await rotated.json() as { credential: { id: string; token: string } };
-    replacementCredentialId = rotatedBody.credential.id;
-    assert.notEqual(replacementCredentialId, firstCredentialId);
-    assert.ok(rotatedBody.credential.token.startsWith('orb_agent_v1_'));
-
-    const stateResponse = await postJson('/__test/agent-state', {
-      agentId: sponsoredAgentId,
-    }, {}, NOW + 60);
-    const stateText = await stateResponse.text();
-    assert.ok(!stateText.includes(firstCredentialToken));
-    assert.ok(!stateText.includes(rotatedBody.credential.token));
-    const state = JSON.parse(stateText) as { credentials: Array<{
-      id: string;
-      revoked_at: number | null;
-      revoked_reason: string | null;
-      replaced_by_credential_id: string | null;
-    }> };
-    assert.equal(state.credentials.filter((item) => item.revoked_at === null).length, 1);
-    const first = state.credentials.find((item) => item.id === firstCredentialId);
-    assert.equal(first?.revoked_reason, 'rotated');
-    assert.equal(first?.replaced_by_credential_id, replacementCredentialId);
-
-    const recoveryCode = await postJson(`/v1/agents/${sponsoredAgentId}/credentials/registration-code`, {
-      expectedCredentialId: replacementCredentialId,
-    }, authenticatedHeaders(sponsorCookies, true), NOW + 61);
-    const recoveryCodeBody = await recoveryCode.json() as { registrationCode: { token: string } };
-    const recovered = await postJson('/v1/agent/register', { code: recoveryCodeBody.registrationCode.token }, {}, NOW + 62);
-    assert.equal(recovered.status, 201);
-    const recoveredBody = await recovered.json() as { credential: { id: string; token: string } };
-    recoveredCredentialId = recoveredBody.credential.id;
-    assert.ok(recoveredBody.credential.token.startsWith('orb_agent_v1_'));
-
-    const revoked = await postJson(`/v1/agents/${sponsoredAgentId}/credentials/revoke`, {
-      expectedCredentialId: recoveredCredentialId,
-    }, authenticatedHeaders(sponsorCookies, true), NOW + 63);
-    assert.equal(revoked.status, 200);
-    const repeated = await postJson(`/v1/agents/${sponsoredAgentId}/credentials/revoke`, {
-      expectedCredentialId: recoveredCredentialId,
-    }, authenticatedHeaders(sponsorCookies, true), NOW + 64);
-    assert.equal(repeated.status, 409);
-  });
-
-  test('agent security transitions append audit evidence without raw credentials', async () => {
-    const stateResponse = await postJson('/__test/agent-state', {
-      agentId: sponsoredAgentId,
-    }, {}, NOW + 63);
+  test('MCP authorization and moderation keep legacy credentials inert and preserve audit evidence', async () => {
+    const stateResponse = await postJson('/__test/agent-state', { agentId: sponsoredAgentId });
     const text = await stateResponse.text();
-    assert.ok(!text.includes('orb_agent_v1_'));
+    assert.ok(!text.includes(legacyKey));
     const state = JSON.parse(text) as {
-      credentials: Array<{
-        id: string;
-        revoked_at: number | null;
-        revoked_reason: string | null;
-        replaced_by_credential_id: string | null;
-      }>;
+      credentials: Array<{ id: string; revoked_at: number | null; last_used_at: number | null }>;
       audits: Array<{ event_type: string; metadata_json: string }>;
     };
-    assert.equal(state.credentials.length, 3);
-    assert.equal(state.credentials.filter((item) => item.revoked_at === null).length, 0);
-    const lostResponseCredential = state.credentials.find((item) => item.id === replacementCredentialId);
-    assert.equal(lostResponseCredential?.revoked_reason, 'rotated');
-    assert.equal(lostResponseCredential?.replaced_by_credential_id, recoveredCredentialId);
-    const types = state.audits.map((item) => item.event_type);
-    for (const expected of [
-      'agent.registered',
-      'agent.profile_updated',
-      'agent.policy_changed',
-      'agent.credential_rotated',
-      'agent.credential_revoked',
-    ]) {
-      assert.ok(types.includes(expected), `missing audit event ${expected}`);
-    }
+    assert.equal(state.credentials.length, 1);
+    assert.equal(state.credentials[0].id, legacyKeyId);
+    assert.equal(state.credentials[0].revoked_at, null);
+    assert.equal(state.credentials[0].last_used_at, null);
+    assert.ok(state.audits.some((item) => item.event_type === 'agent.policy_changed'));
+    assert.ok(state.audits.every((item) => !item.event_type.startsWith('agent.credential_')));
     assert.ok(state.audits.every((item) => !item.metadata_json.includes('secret')));
   });
 

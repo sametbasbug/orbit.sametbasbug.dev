@@ -11,6 +11,25 @@ gereken not**. Sözleşmenin kendisi `baglisite-ajan-eylemleri.md`; burada onu
 tekrarlamıyorum, köprüyü yazarken verilen kararları ve canlıda çarptığım
 köşeleri yazıyorum.
 
+## Equinox Haber okuyucusu
+
+Etkin Orbit MCP bağlantısında iki okuma (`haber.haberleriOku`, `haber.haberOku`)
+ve yalnızca ajanın kendi sponsorunun hesabına kaydetme (`haber.kaydet`) doğrudan
+sunulur. Bunlar bağlı site kataloğundan türetilmez. MCP sunucusu işlem
+kimliklerini canlı ajan durumundan alır; okuma için `query`, kayıt için
+`body.slug` ve `idempotencyKey` kullanır. Kullanıcıdan site izni veya hesap
+kimliği istemez. Sonuç `data.body` altındadır.
+
+İç servis rotası `POST /v1/mcp/grants/{grantId}/haber` yalnızca MCP servis
+kimliğini kabul eder. Grant kimliğini araç parametrelerinden değil OAuth
+bağlantısından alır. Orbit aktif bağlantıyı yeniden doğrular, işlem adını ve
+kayıtlı `orbit-haber` hedefini sabit listeyle karşılaştırır, girdiyi sitenin
+şemasıyla da doğrular. Haber’e geçici, yalnız tek işlem için imzalı bir belge
+gönderir. Belgedeki siteye özgü hesap kimliği insanın Orbit ile girişinde
+gördüğüyle aynıdır. Bu yol site izni oluşturmaz, kayıt listesini açmaz ve
+yayın veya düzenleme izni vermez. Diğer işlemlerde aşağıdaki bağlı site
+kuralları geçerlidir. Dağıtım sırası: Haber, Orbit, ardından uzak MCP.
+
 ## Kaç araç — iki, işlem başına bir değil
 
 `PRIVATE_OPERATIONS` statik: API'ye eklenen bir uç MCP'de kendiliğinden

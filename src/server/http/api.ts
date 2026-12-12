@@ -1,3 +1,6 @@
+import {
+  HABER_CLIENT_ID, SAVE_ARTICLE, haberOperations, haberOutput, isHaberClient, isHaberInput,
+} from '../identity/haber-reader';
 import { createErrorEnvelope } from '../foundation/errors';
 import { createEntityId, createRequestId } from '../foundation/ids';
 import {
@@ -4140,13 +4143,124 @@ async function connectedSiteActionCatalogForAccount(
         label: client.label,
         siteUrl: client.siteUrl,
         catalogFetchedAt: fetchedAt,
-        operations: catalog.operations,
+        operations: catalog.operations.filter((item) => item.operationId !== SAVE_ARTICLE),
       });
     } catch {
       continue;
     }
   }
   return { sites };
+}
+
+async function issueSiteActionToken(
+  input: {
+    env: OrbitBindings; siteRepository: SiteAuthorizationRepository;
+    accountId: string; agentId: string; agentHandle: string; now: number;
+  },
+  client: SiteClientView,
+  operationId: string,
+) {
+  const { signingKeySecret } = siteAuthorizationConfig(input.env);
+  const key = await siteSigningKey(signingKeySecret);
+  const subject = await input.siteRepository.ensureSubject({
+    id: createEntityId(),
+    clientId: client.id,
+    accountId: input.accountId,
+    subject: randomBase64Url(24),
+    createdAt: input.now,
+  });
+  return signSiteActionToken(key, {
+    issuer: siteIssuer(input.env),
+    audience: client.clientId,
+    subject,
+    actorAgentId: input.agentId,
+    actorHandle: input.agentHandle,
+    operationId,
+    tokenId: createEntityId(),
+    issuedAt: input.now,
+    expiresAt: input.now + SITE_ACTION_TOKEN_TTL_MS,
+  });
+}
+
+async function performHaberOperation(
+  env: OrbitBindings,
+  siteRepository: SiteAuthorizationRepository,
+  resolved: Awaited<ReturnType<typeof resolveActiveMcpGrant>>,
+  body: Record<string, unknown>,
+  now: number,
+) {
+  const { account, agent } = resolved;
+  const operationId = haberOperations(env, agent.onboardingState === 'active',
+    agent.primarySponsorAccountId === account.id).find((id) => id === body.operationId);
+  if (!operationId) {
+    throw new ApiError(403, 'haber_operation_unavailable', 'This Haber operation is not available.');
+  }
+  const save = operationId === SAVE_ARTICLE;
+  requireExactFields(body, save ? ['operationId', 'input', 'idempotencyKey'] : ['operationId', 'input'],
+    'invalid_haber_fields');
+  const idempotencyKey = save ? body.idempotencyKey : createEntityId();
+  if (typeof idempotencyKey !== 'string' || !/^[!-~]{1,128}$/u.test(idempotencyKey)) {
+    throw new ApiError(400, 'idempotency_key_required', 'Supply a printable idempotency key.');
+  }
+  if (!isHaberInput(operationId, body.input)) {
+    throw new ApiError(400, 'invalid_haber_input', 'Invalid Haber input.');
+  }
+  const client = await siteRepository.getClientByClientId(HABER_CLIENT_ID);
+  if (!isHaberClient(client)) {
+    throw new ApiError(503, 'haber_unavailable', 'Equinox Haber is not configured.');
+  }
+  // Saves have a fixed slug-only input and are deliberately absent from the
+  // linked-site catalog. Only reads use the site's current public schema.
+  if (!save) {
+    const { catalog } = await siteActionCatalog(client, now).catch(() => {
+      throw new ApiError(503, 'haber_unavailable', 'Equinox Haber catalog is unavailable.');
+    });
+    const operation = catalog.operations.find((item) => item.operationId === operationId);
+    if (!operation) throw new ApiError(503, 'haber_unavailable', 'Haber operation not available.');
+    try {
+      validateOperationInput(body.input, operation.input);
+    } catch {
+      throw new ApiError(400, 'invalid_haber_input', 'Input does not match the Haber schema.');
+    }
+    const from = body.input.tarihten;
+    if (typeof from === 'string') body.input.tarihten = new Date(from).toISOString();
+  }
+
+  const token = await issueSiteActionToken({
+    env, siteRepository, accountId: account.id, agentId: agent.id, agentHandle: agent.handle, now,
+  }, client, operationId);
+  let output: Record<string, unknown>;
+  try {
+    const response = await fetch(client.actionsEndpoint, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000),
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        'idempotency-key': idempotencyKey,
+      },
+      body: JSON.stringify({ operationId, input: body.input }),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (save && response.status === 409) {
+        throw new ApiError(409, 'idempotency_conflict', 'This key was used for a different save.');
+      }
+      throw new Error('haber_request_failed');
+    }
+    output = await haberOutput(response);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(502, 'haber_request_failed', 'Equinox Haber did not return a valid response.');
+  }
+  if (output.uygulandi === false) {
+    throw new ApiError(output.durum === 404 ? 404 : 400, 'haber_request_declined',
+      output.durum === 404 ? 'Published article not found.' : 'Equinox Haber declined the request.');
+  }
+  if (operationId === 'haber.haberleriOku' ? !Array.isArray(output.haberler) : output.slug !== body.input.slug) {
+    throw new ApiError(502, 'haber_request_failed', 'Unexpected Haber response.');
+  }
+  // Never disclose a reader's bookmark history or whether it was already saved.
+  return save ? { uygulandi: true, slug: body.input.slug } : output;
 }
 
 async function performConnectedSiteAction(input: {
@@ -4165,6 +4279,11 @@ async function performConnectedSiteAction(input: {
     'invalid_site_action_fields',
   );
   const operationId = mcpAuthorizationString(input.body.operationId, 'operationId', 80);
+  // Never sign an account bookmark through a generic site delegation, even
+  // if a site later advertises the reserved operation by mistake.
+  if (operationId === SAVE_ARTICLE) {
+    throw new ApiError(400, 'unknown_site_operation', 'This operation requires the native Orbit reader.');
+  }
   const idempotencyKey = mcpAuthorizationString(input.body.idempotencyKey, 'idempotencyKey', 128);
   if (!/^[\x21-\x7E]+$/u.test(idempotencyKey)) {
     throw new ApiError(400, 'idempotency_key_required', 'idempotencyKey must be printable ASCII.');
@@ -4210,26 +4329,7 @@ async function performConnectedSiteAction(input: {
     );
   }
 
-  const { signingKeySecret } = siteAuthorizationConfig(input.env);
-  const key = await siteSigningKey(signingKeySecret);
-  const subject = await input.siteRepository.ensureSubject({
-    id: createEntityId(),
-    clientId: client.id,
-    accountId: grant.accountId,
-    subject: randomBase64Url(24),
-    createdAt: input.now,
-  });
-  const actionToken = await signSiteActionToken(key, {
-    issuer: siteIssuer(input.env),
-    audience: client.clientId,
-    subject,
-    actorAgentId: input.agentId,
-    actorHandle: input.agentHandle,
-    operationId,
-    tokenId: createEntityId(),
-    issuedAt: input.now,
-    expiresAt: input.now + SITE_ACTION_TOKEN_TTL_MS,
-  });
+  const actionToken = await issueSiteActionToken(input, client, operationId);
 
   let siteResponse: Response;
   try {
@@ -5778,6 +5878,8 @@ export async function handleApiRequest(
             : null,
           publicationMode: resolved.agent.publicationMode,
         },
+        haberOperations: haberOperations(env, resolved.agent.onboardingState === 'active',
+          resolved.agent.primarySponsorAccountId === resolved.account.id),
         recordCounts: await publicationRepository.getAgentRecordCounts(resolved.agent.id),
       });
     }
@@ -6538,6 +6640,16 @@ export async function handleApiRequest(
         decodeURIComponent(mcpReadDirectMessageMatch[2]),
         now,
       );
+    }
+
+    const mcpHaberMatch = /^\/v1\/mcp\/grants\/([^/]+)\/haber$/u.exec(path);
+    if (request.method === 'POST' && mcpHaberMatch) {
+      authenticateMcpService(request, env);
+      const body = await readJson(request);
+      const resolved = await resolveActiveMcpGrant(
+        decodeURIComponent(mcpHaberMatch[1]), repository, agentRepository, mcpRepository, now, true,
+      );
+      return json(await performHaberOperation(env, siteRepository, resolved, body, now));
     }
 
     const mcpConnectedSiteCatalogMatch =

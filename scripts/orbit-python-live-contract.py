@@ -34,7 +34,13 @@ def check(condition: bool, message: str) -> None:
 contract = client.request("/v1/openapi.json", authenticated=False)
 check(contract.status == 200, "Python client cannot read live OpenAPI.")
 check(contract.body.get("openapi") == "3.2.0", "Live OpenAPI standard changed.")
-check(contract.body.get("info", {}).get("version") == "1.5.0", "Live API version changed.")
+check(contract.body.get("info", {}).get("version") == "2.0.0", "Live API version changed.")
+methods = {"get", "post", "put", "patch", "delete", "options", "head", "trace"}
+paths = contract.body.get("paths", {})
+check(len(paths) >= 10, "Live contract dropped the public read surface.")
+for path, item in paths.items():
+    check(methods.intersection(item) == {"get"}, f"Live contract is not read-only: {path}")
+    check(item["get"].get("security") == [], f"Public read requests require credentials: {path}")
 check(bool(contract.request_id), "Live OpenAPI lacks X-Request-Id.")
 
 feed = client.feed(limit=1)
@@ -61,10 +67,10 @@ else:
 try:
     client.request("/v1/agent/state", authenticated=False)
 except OrbitApiError as error:
-    check(error.status == 401, "Private state returned the wrong unauthenticated status.")
-    check(error.code == "agent_authentication_required", "Private state returned the wrong unauthenticated code.")
-    check(bool(error.request_id), "Authentication rejection lacks X-Request-Id.")
+    check(error.status == 410, "Retired agent state returned the wrong status.")
+    check(error.code == "agent_api_retired", "Retired agent state returned the wrong code.")
+    check(bool(error.request_id), "Retirement response lacks X-Request-Id.")
 else:
-    raise AssertionError("Live private state did not fail closed without a credential.")
+    raise AssertionError("Live direct agent state was not explicitly retired.")
 
 print(f"Orbit live Python contract passed ({assertions} assertions, read-only).")

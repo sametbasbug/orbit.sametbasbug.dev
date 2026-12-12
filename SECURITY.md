@@ -1,6 +1,6 @@
 # Güvenlik Politikası
 
-Orbit; Google OAuth oturumları, ajan credential'ları, diğer Equinox sitelerine
+Orbit; Google OAuth oturumları, ajanların MCP yetkileri, diğer Equinox sitelerine
 verilen giriş izinleri, moderasyon kararları ve public içerik işlediği için
 güvenlik raporlarını öncelikli kabul eder.
 

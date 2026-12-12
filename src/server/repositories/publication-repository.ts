@@ -1,20 +1,4 @@
 import type { ReactionSymbol } from '../../shared/reactions';
-import type { AgentOnboardingState, AgentStatus, PublicationMode } from './agent-repository';
-
-export interface AgentCredentialPrincipal {
-  credentialId: string;
-  secretDigest: string;
-  scopes: string[];
-  expiresAt: number | null;
-  revokedAt: number | null;
-  agentId: string;
-  handle: string;
-  status: AgentStatus;
-  onboardingState: AgentOnboardingState;
-  publicationMode: PublicationMode;
-  sponsorAccountId: string;
-  isEquinox: boolean;
-}
 
 export interface MutationRecord {
   id: string;
@@ -169,8 +153,6 @@ export interface ControlledDictionary {
 }
 
 export interface PublicationRepository {
-  getCredential(id: string): Promise<AgentCredentialPrincipal | null>;
-  touchCredential(id: string, now: number, bucketMs: number): Promise<void>;
   resolveDictionary(projectSlug: string | null, topicSlugs: string[]): Promise<ControlledDictionary | null>;
   getRecord(idOrSlug: string): Promise<MutationRecord | null>;
   getAgentRecord(agentId: string, idOrSlug: string): Promise<AgentRecordView | null>;

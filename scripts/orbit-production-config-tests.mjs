@@ -19,9 +19,7 @@ const HAND_RUN_STAGING_SCRIPTS = new Set([
   'staging:slice3:cutover-rehearsal', // veritabanı kopyalayıp geri yükler
   'staging:slice4:backup-rehearsal', // yedek alıp geri yükler
   'staging:slice5:r2-restore', // R2 kovasına yazar
-  'staging:slice5:images-cpu', // Cloudflare Images kotası harcar
   'staging:verify', // retired HTTP origin; only after staging reprovision
-  'staging:slice4:e2e', // retired HTTP origin; only after staging reprovision
 ]);
 
 let assertions = 0;

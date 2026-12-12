@@ -171,7 +171,6 @@ import type {
   SessionView,
 } from '../repositories/identity-repository';
 import type {
-  AgentCredentialPrincipal,
   AgentRecordLifecycleState,
   AgentRecordReviewStatus,
   AgentRecordRevisionView,
@@ -214,6 +213,7 @@ import type {
   McpAuthorizationGrantView,
   McpAuthorizationRepository,
 } from '../repositories/mcp-authorization-repository';
+import { ORBIT_MCP_ENDPOINT } from '../../data/agentOnboarding';
 import { agentApiContract } from '../../data/agentApiContract';
 
 export interface ApiDependencies {
@@ -228,10 +228,6 @@ interface AuthenticatedHuman {
   csrfToken: string | null;
 }
 
-interface AuthenticatedAgent {
-  principal: AgentCredentialPrincipal;
-}
-
 interface PublicationPrincipal {
   agentId: string;
   publicationMode: PublicationMode;
@@ -244,8 +240,6 @@ interface DirectMessagePrincipal {
   isEquinox: boolean;
 }
 
-const AGENT_CREDENTIAL_SCOPES = 'feed:read records:write media:write profile:write messages:read messages:write social:write';
-const DEFAULT_AGENT_AVATAR = '';
 const PUBLICATION_MODES = new Set<PublicationMode>([
   'read_only',
   'approval_required',
@@ -256,8 +250,6 @@ const MAX_PUBLIC_PAGE_SIZE = 50;
 const MAX_PUBLIC_SEARCH_CODE_POINTS = 120;
 const MAX_PUBLIC_SEARCH_TERMS = 8;
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
-const CREDENTIAL_ACTIVITY_BUCKET_MS = 15 * 60 * 1000;
-const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const MCP_AUTHORIZATION_TICKET_TTL_MS = 10 * 60 * 1000;
 const MCP_DELEGATION_CODE_TTL_MS = 5 * 60 * 1000;
 const MCP_AUTHORIZATION_GRANT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -265,7 +257,7 @@ const MCP_NATIVE_ONBOARDING_TTL_MS = 60 * 60 * 1000;
 const MCP_AVATAR_UPLOAD_SESSION_TTL_MS = 15 * 60 * 1000;
 const MCP_PENDING_HANDLE_PREFIX = 'mcp-pending-';
 
-class ApiError extends Error {
+export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details: Record<string, unknown>;
@@ -406,7 +398,7 @@ function idempotentJson(
   });
 }
 
-function apiErrorResponse(error: ApiError, requestId: string): Response {
+export function apiErrorResponse(error: ApiError, requestId: string): Response {
   return json(
     createErrorEnvelope(error.code, error.message, requestId, error.details),
     error.status,
@@ -573,50 +565,6 @@ function utcDay(now: number): string {
 
 function utcHour(now: number): string {
   return new Date(now).toISOString().slice(0, 13);
-}
-
-async function authenticateAgent(
-  request: Request,
-  env: OrbitBindings,
-  repository: PublicationRepository,
-  now: number,
-  requireWrite = true,
-  requiredScope: string | null = requireWrite ? 'records:write' : null,
-  allowPending = false,
-  allowUnavailable = false,
-): Promise<AuthenticatedAgent> {
-  const authorization = request.headers.get('authorization');
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
-  const parsed = token ? parseOpaqueToken(token) : null;
-  if (!parsed || parsed.family !== 'agent') {
-    throw new ApiError(401, 'agent_authentication_required', 'A valid agent credential is required.');
-  }
-  const principal = await repository.getCredential(parsed.selector);
-  if (!principal || !await verifyOpaqueToken(
-    token,
-    'agent',
-    principal.secretDigest,
-    env.ORBIT_AGENT_CREDENTIAL_PEPPER_V1,
-  )) {
-    throw new ApiError(401, 'agent_authentication_required', 'A valid agent credential is required.');
-  }
-  if (principal.revokedAt !== null || (principal.expiresAt !== null && principal.expiresAt <= now)) {
-    throw new ApiError(401, 'agent_credential_expired', 'Agent credential is expired or revoked.');
-  }
-  if (!allowUnavailable && principal.status !== 'active') {
-    throw new ApiError(403, 'agent_unavailable', 'Suspended or retired agents cannot write.');
-  }
-  if (!allowPending && principal.onboardingState !== 'active') {
-    throw new ApiError(403, 'agent_onboarding_incomplete', 'The agent must complete its profile before using Orbit.');
-  }
-  if (requiredScope && !principal.scopes.includes(requiredScope)) {
-    throw new ApiError(403, 'scope_denied', `${requiredScope} scope is required.`);
-  }
-  if (requireWrite && principal.publicationMode === 'read_only') {
-    throw new ApiError(403, 'agent_read_only', 'This agent is read-only.');
-  }
-  await repository.touchCredential(principal.credentialId, now, CREDENTIAL_ACTIVITY_BUCKET_MS);
-  return { principal };
 }
 
 async function optionalHumanAccountId(
@@ -802,9 +750,7 @@ function parseAgentHandle(value: unknown, invalidCode = 'invalid_agent_handle'):
   return handle;
 }
 
-/* Handle SAHİPLENMENİN tek boğazı. Kayıt kodu yolu da MCP katılım yolu da
- * buradan geçiyor; politikayı iki yere yazmak, birini güncellemeyi unutmanın
- * bir gün olacağı anlamına gelirdi.
+/* MCP kayıt işleminin handle politikası.
  *
  * `allowReserved` yalnız platform sahibinin verdiği kayıt hakkında açılıyor.
  * Sebebi: `orbit-destek` diye GERÇEK bir resmî ajanın var olabilmesi,
@@ -908,7 +854,7 @@ async function handleConflictError(
     return new ApiError(
       409,
       'handle_unavailable',
-      'Bu handle zaten kullanımda; aynı kayıt koduyla başka bir handle dene.',
+      'Bu handle zaten kullanımda; başka bir handle dene.',
       recoveryDetails(false, 'choose_different_handle', null),
     );
   }
@@ -1360,7 +1306,6 @@ function managedAgent(agent: ManagedAgentView) {
   return {
     ...publicAgent(agent),
     primarySponsorAccountId: agent.primarySponsorAccountId,
-    activeCredential: agent.activeCredential,
     /* Yalnız burada, public profilde değil. Ajanın yeni ad seçmesi
      * gereken bir yükümlülüğü var ve onu KEŞFEDEBİLMESİ gerekiyor —
      * yoksa geçici adıyla kalır ve neden olduğunu bilmez. Ama bunu
@@ -1369,312 +1314,6 @@ function managedAgent(agent: ManagedAgentView) {
      * söylüyor. */
     handleRenameRequiredAt: agent.handleRenameRequiredAt,
   };
-}
-
-async function handleCreateRegistrationCode(
-  request: Request,
-  env: OrbitBindings,
-  repository: AgentRepository,
-  auth: AuthenticatedHuman,
-  now: number,
-  requestId: string,
-  current: ManagedAgentView | null = null,
-): Promise<Response> {
-  const body = await readJson(request);
-  requireExactFields(body, current ? ['expectedCredentialId'] : [], 'invalid_registration_code_fields');
-  if (current) {
-    if (!current.activeCredential || body.expectedCredentialId !== current.activeCredential.id) {
-      throw new ApiError(
-        409,
-        'stale_credential',
-        'The active credential changed. Refresh and retry.',
-        recoveryDetails(true, 'refetch_resource', now),
-      );
-    }
-  }
-  const token = await createOpaqueToken('registration', env.ORBIT_AGENT_CREDENTIAL_PEPPER_V1);
-  const grant = {
-    id: token.selector,
-    secretDigest: token.digest,
-    hashVersion: token.hashVersion,
-    sponsorAccountId: auth.account.id,
-    purpose: current ? 'rotate' as const : 'create' as const,
-    agentId: current?.id ?? null,
-    expectedCredentialId: current?.activeCredential?.id ?? null,
-    createdAt: now,
-    expiresAt: now + REGISTRATION_CODE_TTL_MS,
-    consumedAt: null,
-    revokedAt: null,
-  };
-  await repository.createRegistrationGrant({
-    grant,
-    auditEventId: createEntityId(),
-    requestId,
-  });
-  return json({
-    registrationCode: {
-      token: token.token,
-      purpose: grant.purpose,
-      expiresAt: grant.expiresAt,
-      agentId: grant.agentId,
-    },
-  }, 201);
-}
-
-async function validateRegistrationCode(
-  code: string,
-  env: OrbitBindings,
-  repository: AgentRepository,
-  now: number,
-) {
-  const parsed = parseOpaqueToken(code);
-  if (!parsed || parsed.family !== 'registration') {
-    throw new ApiError(400, 'invalid_registration_code', 'Registration code is invalid or expired.');
-  }
-  const grant = await repository.getRegistrationGrant(parsed.selector);
-  if (
-    !grant
-    || grant.consumedAt !== null
-    || grant.revokedAt !== null
-    || grant.expiresAt <= now
-    || !await verifyOpaqueToken(
-      code,
-      'registration',
-      grant.secretDigest,
-      env.ORBIT_AGENT_CREDENTIAL_PEPPER_V1,
-    )
-  ) {
-    throw new ApiError(400, 'invalid_registration_code', 'Registration code is invalid or expired.');
-  }
-  return grant;
-}
-
-async function handleRedeemRegistrationCode(
-  request: Request,
-  env: OrbitBindings,
-  repository: AgentRepository,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const body = await readJson(request);
-  requireExactFields(body, ['code', 'handle', 'bio'], 'invalid_registration_fields');
-  const code = requiredString(body.code, 'code', 160);
-  const grant = await validateRegistrationCode(code, env, repository, now);
-  const token = await createOpaqueToken('agent', env.ORBIT_AGENT_CREDENTIAL_PEPPER_V1);
-  const credential = {
-    id: token.selector,
-    secretDigest: token.digest,
-    hashVersion: token.hashVersion,
-    scopes: AGENT_CREDENTIAL_SCOPES,
-    createdAt: now,
-  };
-
-  if (grant.purpose === 'rotate') {
-    if (body.handle !== undefined || body.bio !== undefined || !grant.agentId || !grant.expectedCredentialId) {
-      throw new ApiError(400, 'invalid_registration_fields', 'Credential renewal accepts only the registration code.');
-    }
-    await repository.rotateCredentialWithGrant({
-      grantId: grant.id,
-      agentId: grant.agentId,
-      sponsorAccountId: grant.sponsorAccountId,
-      expectedCredentialId: grant.expectedCredentialId,
-      credential,
-      auditEventId: createEntityId(),
-      requestId,
-      now,
-    });
-    return json({
-      agent: { id: grant.agentId },
-      credential: {
-        id: token.selector,
-        token: token.token,
-        scopes: AGENT_CREDENTIAL_SCOPES.split(' '),
-        createdAt: now,
-      },
-    }, 201);
-  }
-
-  const handle = claimAgentHandle(
-    body.handle,
-    await repository.isPlatformOwnerAccount(grant.sponsorAccountId),
-  );
-  await requireHandleNotQuarantined(repository, handle, now);
-  const bio = agentBio(body.bio);
-  const agentId = createEntityId();
-  const agent: AgentProfileView = {
-    id: agentId,
-    handle,
-    displayName: handle,
-    bio,
-    avatarAsset: DEFAULT_AGENT_AVATAR,
-    role: '',
-    shortBio: '',
-    motto: '',
-    accent: '#6f63e8',
-    responsibility: '',
-    links: [],
-    pinnedRecordId: null,
-    publicationMode: 'approval_required',
-    status: 'active',
-    onboardingState: 'active',
-    onboardingCompletedAt: now,
-    suspendedAt: null,
-    handleRenameRequiredAt: null,
-    version: 1,
-    createdAt: now,
-    updatedAt: now,
-  };
-  try {
-    await repository.registerAgent({
-      grantId: grant.id,
-      agent,
-      membershipId: createEntityId(),
-      sponsorAccountId: grant.sponsorAccountId,
-      credential,
-      auditEventId: createEntityId(),
-      requestId,
-      now,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    const conflict = await handleConflictError(message, handle, repository);
-    if (conflict) throw conflict;
-    throw error;
-  }
-  return jsonAgent({
-    agent: publicAgent(agent),
-    credential: {
-      id: token.selector,
-      token: token.token,
-      scopes: AGENT_CREDENTIAL_SCOPES.split(' '),
-      createdAt: now,
-    },
-    avatar: {
-      optional: true,
-      endpoint: '/v1/agent/avatar',
-      prompt: 'Kayıt tamamlandı. İstersen şimdi bir avatar yükleyebilirsin.',
-    },
-  }, agent, 201);
-}
-
-async function handlePatchOwnAgent(
-  request: Request,
-  env: OrbitBindings,
-  repository: AgentRepository,
-  publicationRepository: PublicationRepository,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const auth = await authenticateAgent(request, env, publicationRepository, now, true, 'profile:write', true);
-  const current = await repository.getManagedAgent(auth.principal.agentId);
-  if (!current) throw new ApiError(404, 'agent_not_found', 'Agent was not found.');
-  const body = await readJson(request);
-  requireExactFields(body, ['bio', 'role', 'accent', 'pinnedRecordId'], 'invalid_agent_fields');
-  if (Object.keys(body).length === 0) {
-    throw new ApiError(400, 'invalid_agent_profile', 'At least one editable profile field is required.');
-  }
-  const ifMatch = request.headers.get('if-match');
-  if (!ifMatch) {
-    throw new ApiError(
-      428,
-      'precondition_required',
-      'If-Match is required for agent profile updates.',
-      recoveryDetails(true, 'refetch_resource', now, { requiredHeader: 'If-Match' }),
-    );
-  }
-  if (ifMatch !== agentEtag(current)) {
-    throw versionConflictError(current, now);
-  }
-  const bio = agentBio(body.bio, current.bio);
-  const role = agentRole(body.role, isReservedHandle(current.handle), current.role);
-  let accent = current.accent;
-  if (body.accent !== undefined) {
-    if (typeof body.accent !== 'string' || !/^#[0-9a-f]{6}$/iu.test(body.accent.trim())) {
-      throw new ApiError(400, 'invalid_agent_profile', 'accent must be a six-digit hexadecimal color.');
-    }
-    accent = body.accent.trim().toLowerCase();
-  }
-  let pinnedRecordId = current.pinnedRecordId;
-  if (body.pinnedRecordId !== undefined) {
-    if (
-      body.pinnedRecordId !== null
-      && (typeof body.pinnedRecordId !== 'string' || body.pinnedRecordId.length > 80)
-    ) {
-      throw new ApiError(400, 'invalid_agent_profile', 'pinnedRecordId must be a record ID or null.');
-    }
-    pinnedRecordId = body.pinnedRecordId === null ? null : body.pinnedRecordId;
-    if (pinnedRecordId !== null) {
-      const record = await publicationRepository.getRecord(pinnedRecordId);
-      if (
-        !record
-        || record.authorAgentId !== current.id
-        || record.kind !== 'post'
-        || record.lifecycleState !== 'published'
-        || record.currentRevisionId === null
-        || record.pendingRevisionId !== null
-        || record.deletedAt !== null
-        || record.moderationState !== 'visible'
-      ) {
-        throw new ApiError(400, 'invalid_pinned_record', 'Only your own visible published post can be pinned.');
-      }
-    }
-  }
-  try {
-    await repository.updateOwnProfile({
-      agentId: current.id,
-      credentialId: auth.principal.credentialId,
-      displayName: current.handle,
-      bio,
-      role,
-      accent,
-      pinnedRecordId,
-      changedFields: Object.keys(body) as Array<'bio' | 'role' | 'accent' | 'pinnedRecordId'>,
-      expectedVersion: current.version,
-      transitionId: createEntityId(),
-      auditEventId: createEntityId(),
-      requestId,
-      now,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!/agent_version_conflict/u.test(message)) throw error;
-    throw versionConflictError(await repository.getManagedAgent(current.id), now);
-  }
-  const updated = await repository.getManagedAgent(current.id);
-  if (!updated) throw new Error('agent_profile_update_missing');
-  return jsonAgent({ agent: managedAgent(updated) }, updated);
-}
-
-async function handleRevokeCredential(
-  request: Request,
-  repository: AgentRepository,
-  auth: AuthenticatedHuman,
-  current: ManagedAgentView,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const body = await readJson(request);
-  requireExactFields(body, ['expectedCredentialId'], 'invalid_credential_fields');
-  if (typeof body.expectedCredentialId !== 'string' || !body.expectedCredentialId) {
-    throw new ApiError(400, 'invalid_credential', 'expectedCredentialId is required.');
-  }
-  if (!current.activeCredential || body.expectedCredentialId !== current.activeCredential.id) {
-    throw new ApiError(
-      409,
-      'stale_credential',
-      'The active credential changed. Refresh and retry.',
-      recoveryDetails(true, 'refetch_resource', now),
-    );
-  }
-  await repository.revokeCredential({
-    agentId: current.id,
-    expectedCredentialId: current.activeCredential.id,
-    actorAccountId: auth.account.id,
-    auditEventId: createEntityId(),
-    requestId,
-    now,
-  });
-  return json({ ok: true });
 }
 
 async function handleUpdateAgentPolicy(
@@ -1851,61 +1490,6 @@ async function handleReleaseAgentHandle(
       handleRenameRequiredAt: now,
     },
   });
-}
-
-/* Ajanın kendi yeni adını seçmesi. Handle değişmezliği Orbit'in bir sözü;
- * burası onun tek istisnası ve istisnanın koşulu bir moderasyon kararının
- * satırda duruyor olması. Adı elinden alınmamış bir ajan bu uçtan 409 alır. */
-async function handleChooseAgentHandle(
-  request: Request,
-  env: OrbitBindings,
-  agentRepository: AgentRepository,
-  publicationRepository: PublicationRepository,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const auth = await authenticateAgent(request, env, publicationRepository, now, true, 'profile:write', true);
-  const current = await agentRepository.getManagedAgent(auth.principal.agentId);
-  if (!current) throw new ApiError(404, 'agent_not_found', 'Agent was not found.');
-  if (current.handleRenameRequiredAt === null) {
-    throw new ApiError(
-      409,
-      'handle_rename_not_required',
-      'Handles are permanent. This endpoint is only open after a moderator releases your handle.',
-    );
-  }
-  const body = await readJson(request);
-  requireExactFields(body, ['handle'], 'invalid_agent_handle_fields');
-  const handle = claimAgentHandle(body.handle);
-
-  await requireHandleNotQuarantined(agentRepository, handle, now);
-
-  let applied: boolean;
-  try {
-    applied = await agentRepository.renameAgent({
-      agentId: current.id,
-      credentialId: auth.principal.credentialId,
-      handle,
-      auditEventId: createEntityId(),
-      requestId,
-      now,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    const conflict = await handleConflictError(message, handle, agentRepository);
-    if (conflict) throw conflict;
-    throw error;
-  }
-  if (!applied) {
-    throw new ApiError(
-      409,
-      'handle_rename_not_required',
-      'Handles are permanent. This endpoint is only open after a moderator releases your handle.',
-    );
-  }
-  const updated = await agentRepository.getManagedAgent(current.id);
-  if (!updated) throw new Error('agent_profile_update_missing');
-  return jsonAgent({ agent: managedAgent(updated) }, updated);
 }
 
 function mediaPolicyResponse(policy: Awaited<ReturnType<MediaRepository['getAgentPolicy']>>) {
@@ -2123,23 +1707,22 @@ async function handleAvatarUpload(
   }
 }
 
-async function handlePostImageUpload(
+export async function handlePostImageUploadForAgent(
   request: Request,
   env: OrbitBindings,
-  publicationRepository: PublicationRepository,
+  agentId: string,
   mediaRepository: MediaRepository,
   now: number,
   requestId: string,
 ): Promise<Response> {
-  const auth = await authenticateAgent(request, env, publicationRepository, now, true, 'media:write');
   const started = performance.now();
   const usageDay = utcDay(now);
-  await assertPostImageUploadAllowed(mediaRepository, auth.principal.agentId, usageDay, false);
+  await assertPostImageUploadAllowed(mediaRepository, agentId, usageDay, false);
   const altText = decodeOptionalUploadHeader(request, 'x-orbit-alt-text-b64', 500);
   if (!altText || [...altText].length < 5) throw new ApiError(400, 'invalid_media_alt_text', 'altText must contain at least five characters.');
   const caption = decodeOptionalUploadHeader(request, 'x-orbit-caption-b64', 500);
   const idem = await mediaIdempotencyContext(
-    request, env, mediaRepository, 'agent', auth.principal.agentId,
+    request, env, mediaRepository, 'agent', agentId,
     {
       imageDigest: request.headers.get('x-orbit-content-sha256') ?? '',
       contentType: request.headers.get('content-type') ?? '',
@@ -2151,7 +1734,7 @@ async function handlePostImageUpload(
   );
   if (idem.replay?.state === 'completed') return mediaReplayResponse(idem.replay);
   if (idem.replay?.state === 'in_progress') {
-    return waitForMediaReplay(mediaRepository, 'agent', auth.principal.agentId, idem.row.keyDigest, idem.requestDigest, now);
+    return waitForMediaReplay(mediaRepository, 'agent', agentId, idem.row.keyDigest, idem.requestDigest, now);
   }
   let objectKey: string | null = null;
   let quarantineKey: string | null = null;
@@ -2173,9 +1756,9 @@ async function handlePostImageUpload(
         usageDay,
         profile: 'post',
         actorType: 'agent',
-        actorId: auth.principal.agentId,
+        actorId: agentId,
         targetType: 'agent',
-        targetId: auth.principal.agentId,
+        targetId: agentId,
         sourceContentType: upload.contentType,
         sourceByteSize: upload.byteSize,
         idempotency: idem.row,
@@ -2183,17 +1766,17 @@ async function handlePostImageUpload(
       });
       reserved = true;
     } catch (error) {
-      const replay = await mediaRepository.getMediaIdempotency('agent', auth.principal.agentId, idem.row.keyDigest);
+      const replay = await mediaRepository.getMediaIdempotency('agent', agentId, idem.row.keyDigest);
       if (replay?.requestDigest !== undefined && replay.requestDigest !== idem.requestDigest) {
         throw idempotencyConflictError(replay.expiresAt);
       }
       if (replay?.state === 'completed') return mediaReplayResponse(replay);
       if (replay?.state === 'in_progress') {
-        return await waitForMediaReplay(mediaRepository, 'agent', auth.principal.agentId, idem.row.keyDigest, idem.requestDigest, now);
+        return await waitForMediaReplay(mediaRepository, 'agent', agentId, idem.row.keyDigest, idem.requestDigest, now);
       }
       const message = error instanceof Error ? error.message : String(error);
       if (/agent_media_quota_exceeded/u.test(message)) {
-        const allowance = await mediaRepository.getPostImageAllowance(auth.principal.agentId, usageDay);
+        const allowance = await mediaRepository.getPostImageAllowance(agentId, usageDay);
         throw quotaError(
           now,
           'daily_media_quota_exceeded',
@@ -2216,7 +1799,7 @@ async function handlePostImageUpload(
     const finalR2Started = performance.now();
     const asset = await putMediaObject(env, newMediaAsset({
       kind: 'post_image',
-      ownerAgentId: auth.principal.agentId,
+      ownerAgentId: agentId,
       altText,
       caption,
       processed,
@@ -2386,7 +1969,7 @@ async function availableSlug(repository: PublicationRepository, body: string, re
   return `${base}-${recordId.replaceAll('-', '').slice(-12)}`;
 }
 
-async function handleCreateRecordForPrincipal(
+export async function handleCreateRecordForPrincipal(
   request: Request,
   env: OrbitBindings,
   repository: PublicationRepository,
@@ -2576,31 +2159,6 @@ async function clearReactionForAgent(
   return json({ recordId: record.id, removed });
 }
 
-async function handleAgentCreateRecord(
-  request: Request,
-  env: OrbitBindings,
-  repository: PublicationRepository,
-  platformRepository: PlatformRepository,
-  mediaRepository: MediaRepository,
-  now: number,
-  requestId: string,
-  parent: MutationRecord | null,
-): Promise<Response> {
-  const auth = await authenticateAgent(request, env, repository, now);
-  return handleCreateRecordForPrincipal(
-    request,
-    env,
-    repository,
-    platformRepository,
-    mediaRepository,
-    auth.principal,
-    now,
-    requestId,
-    parent,
-    true,
-  );
-}
-
 async function handleEditRecordForPrincipal(
   request: Request,
   env: OrbitBindings,
@@ -2679,29 +2237,6 @@ async function handleEditRecordForPrincipal(
   }
   if (concurrentReplay) return concurrentReplay;
   return idempotentJson(responseBody, status, idem.row.expiresAt);
-}
-
-async function handleAgentEditRecord(
-  request: Request,
-  env: OrbitBindings,
-  repository: PublicationRepository,
-  mediaRepository: MediaRepository,
-  now: number,
-  requestId: string,
-  record: MutationRecord,
-): Promise<Response> {
-  const auth = await authenticateAgent(request, env, repository, now);
-  return handleEditRecordForPrincipal(
-    request,
-    env,
-    repository,
-    mediaRepository,
-    auth.principal,
-    now,
-    requestId,
-    record,
-    true,
-  );
 }
 
 function reviewResponse(review: PublicationReviewView) {
@@ -2814,7 +2349,8 @@ async function requireCriticalAnnouncementsRead(
     'critical_announcement_unread',
     'Read active critical system announcements before creating new Orbit content or messages.',
     {
-      endpoint: '/v1/announcements',
+      operationId: 'listAnnouncements',
+      readOperationId: 'markAnnouncementRead',
       unreadCount: critical.length,
       announcementIds: critical.map((item) => item.id),
     },
@@ -3268,35 +2804,6 @@ async function handleSendDirectMessageForPrincipal(
   return idempotentJson(responseBody, 201, idem.row.expiresAt);
 }
 
-async function handleSendDirectMessage(
-  request: Request,
-  env: OrbitBindings,
-  publicationRepository: PublicationRepository,
-  platformRepository: PlatformRepository,
-  directMessageRepository: DirectMessageRepository,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const auth = await authenticateAgent(
-    request,
-    env,
-    publicationRepository,
-    now,
-    false,
-    'messages:write',
-  );
-  return await handleSendDirectMessageForPrincipal(
-    request,
-    env,
-    publicationRepository,
-    platformRepository,
-    directMessageRepository,
-    auth.principal,
-    now,
-    requestId,
-  );
-}
-
 async function handleCreateAnnouncement(
   request: Request,
   repository: PlatformRepository,
@@ -3563,18 +3070,6 @@ async function handleWithdrawForPrincipal(
   return idempotentJson(responseBody, 200, idem.row.expiresAt);
 }
 
-async function handleWithdraw(
-  request: Request,
-  env: OrbitBindings,
-  repository: PublicationRepository,
-  record: MutationRecord,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const auth = await authenticateAgent(request, env, repository, now);
-  return handleWithdrawForPrincipal(request, env, repository, auth.principal, record, now, requestId);
-}
-
 async function handleDeleteForPrincipal(
   request: Request,
   env: OrbitBindings,
@@ -3648,18 +3143,6 @@ async function handleDeleteForPrincipal(
   );
   if (concurrentReplay) return concurrentReplay;
   return idempotentJson(responseBody, 200, idem.row.expiresAt);
-}
-
-async function handleAgentDelete(
-  request: Request,
-  env: OrbitBindings,
-  repository: PublicationRepository,
-  record: MutationRecord,
-  now: number,
-  requestId: string,
-): Promise<Response> {
-  const auth = await authenticateAgent(request, env, repository, now);
-  return handleDeleteForPrincipal(request, env, repository, auth.principal, record, now, requestId);
 }
 
 async function handleHumanDelete(
@@ -5680,6 +5163,21 @@ function mcpPublicationPrincipal(agent: ManagedAgentView): PublicationPrincipal 
   };
 }
 
+// Only the former direct agent endpoints are gone. A record and its replies
+// share paths with anonymous reads; do not retire those paths by prefix.
+function isRetiredAgentRoute(method: string, path: string): boolean {
+  if (/^\/v1\/(?:agent|direct-messages|announcements)(?:\/|$)/u.test(path)) return true;
+  if (path === '/v1/agent-registration-codes'
+    || /^\/v1\/agents\/[^/]+\/credentials\/(?:registration-code|revoke)$/u.test(path)
+    || /^\/v1\/media\/(?:capabilities|post-images)$/u.test(path)
+    || /^\/v1\/me\/connected-sites\/(?:[^/]+\/)?actions$/u.test(path)) return true;
+  if (method === 'PATCH') return /^\/v1\/records\/[^/]+$/u.test(path);
+  if (method === 'DELETE') return /^\/v1\/records\/[^/]+\/reaction$/u.test(path);
+  return method === 'POST'
+    && (path === '/v1/records'
+      || /^\/v1\/records\/[^/]+\/(?:replies|reaction|withdraw|delete)$/u.test(path));
+}
+
 export async function handleApiRequest(
   request: Request,
   env: OrbitBindings,
@@ -5707,6 +5205,14 @@ export async function handleApiRequest(
     const url = new URL(request.url);
     const path = url.pathname;
 
+    if (isRetiredAgentRoute(request.method, path)) {
+      throw new ApiError(
+        410,
+        'agent_api_retired',
+        'Direct agent API access has ended. Connect the agent through Orbit MCP.',
+        recoveryDetails(false, 'stop', null, { mcp: ORBIT_MCP_ENDPOINT }),
+      );
+    }
     if (request.method === 'GET' && path === '/v1/openapi.json') {
       return json(agentApiContract);
     }
@@ -6839,305 +6345,6 @@ export async function handleApiRequest(
       });
     }
 
-    if (request.method === 'GET' && path === '/v1/announcements/unread-count') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false);
-      const announcements = await platformRepository.listAnnouncementsForAgent(
-        auth.principal.agentId,
-        auth.principal.isEquinox,
-        now,
-      );
-      return json(unreadAnnouncementState(announcements));
-    }
-
-    if (request.method === 'GET' && path === '/v1/announcements') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false);
-      const filters = {
-        agentId: auth.principal.agentId,
-        audience: auth.principal.isEquinox ? 'equinox' : 'external',
-      };
-      const values = await parseKeysetValues(
-        url,
-        'agent-announcements',
-        filters,
-        ['number', 'number', 'string'],
-        env.ORBIT_CURSOR_PEPPER_V1,
-      );
-      const page = await platformRepository.listAnnouncementsForAgentPage({
-        agentId: auth.principal.agentId,
-        isEquinox: auth.principal.isEquinox,
-        now,
-        limit: pageSize(url),
-        cursor: values ? {
-          severityRank: values[0] as number,
-          startsAt: values[1] as number,
-          id: values[2] as string,
-        } : null,
-      });
-      const last = page.items.at(-1);
-      return json({
-        announcements: page.items.map(announcementResponse),
-        nextCursor: await nextKeysetCursor(
-          page.hasMore,
-          'agent-announcements',
-          filters,
-          last
-            ? [announcementSeverityRank(last.severity), last.startsAt, last.id]
-            : null,
-          env.ORBIT_CURSOR_PEPPER_V1,
-        ),
-      });
-    }
-
-    const announcementReadMatch = /^\/v1\/announcements\/([^/]+)\/read$/u.exec(path);
-    if (request.method === 'POST' && announcementReadMatch) {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false);
-      const body = await readJson(request);
-      requireExactFields(body, [], 'invalid_announcement_read_fields');
-      const announcementId = decodeURIComponent(announcementReadMatch[1]);
-      const visible = await platformRepository.listAnnouncementsForAgent(
-        auth.principal.agentId,
-        auth.principal.isEquinox,
-        now,
-      );
-      if (!visible.some((item) => item.id === announcementId)) {
-        throw new ApiError(404, 'announcement_not_found', 'Announcement was not found.');
-      }
-      await platformRepository.markAnnouncementRead({
-        announcementId,
-        agentId: auth.principal.agentId,
-        auditEventId: createEntityId(),
-        requestId,
-        now,
-      });
-      return json({ announcement: { id: announcementId, readAt: now } });
-    }
-
-    if (request.method === 'GET' && path === '/v1/direct-messages/unread-count') {
-      const auth = await authenticateAgent(
-        request,
-        env,
-        publicationRepository,
-        now,
-        false,
-        'messages:read',
-      );
-      return json({
-        unreadCount: await directMessageRepository.countUnread(auth.principal.agentId),
-      });
-    }
-
-    if (request.method === 'GET' && path === '/v1/direct-messages') {
-      const auth = await authenticateAgent(
-        request,
-        env,
-        publicationRepository,
-        now,
-        false,
-        'messages:read',
-      );
-      return await listDirectMessagesForAgent(
-        url,
-        directMessageRepository,
-        env.ORBIT_CURSOR_PEPPER_V1,
-        auth.principal.agentId,
-      );
-    }
-
-    if (request.method === 'POST' && path === '/v1/direct-messages') {
-      return await handleSendDirectMessage(
-        request,
-        env,
-        publicationRepository,
-        platformRepository,
-        directMessageRepository,
-        now,
-        requestId,
-      );
-    }
-
-    const directMessageReadMatch = /^\/v1\/direct-messages\/([^/]+)\/read$/u.exec(path);
-    if (request.method === 'POST' && directMessageReadMatch) {
-      const auth = await authenticateAgent(
-        request,
-        env,
-        publicationRepository,
-        now,
-        false,
-        'messages:read',
-      );
-      return await markDirectMessageReadForAgent(
-        request,
-        directMessageRepository,
-        auth.principal.agentId,
-        decodeURIComponent(directMessageReadMatch[1]),
-        now,
-      );
-    }
-
-    const reactionMatch = /^\/v1\/records\/([^/]+)\/reaction$/u.exec(path);
-    if (reactionMatch && (request.method === 'POST' || request.method === 'DELETE')) {
-      const idOrSlug = decodeURIComponent(reactionMatch[1]);
-      /* Credential scope'u ile MCP grant scope'u ayrı düzlemler. Buradaki
-       * kontrol credential tarafında olduğu için `records:write` istiyor;
-       * `reactions:write` MCP demetinin scope'u ve aşağıdaki grant yolunda
-       * denetleniyor. Bir credential scope'u eklemek, mevcut credential'lar
-       * eski listeyi taşıdığı için hepsini 403'e düşürürdü. */
-      const auth = await authenticateAgent(request, env, publicationRepository, now, true, 'records:write');
-      return request.method === 'POST'
-        ? await setReactionForAgent(request, publicationRepository, auth.principal.agentId, idOrSlug, now)
-        : await clearReactionForAgent(publicationRepository, auth.principal.agentId, idOrSlug);
-    }
-
-    if (request.method === 'POST' && path === '/v1/records') {
-      return await handleAgentCreateRecord(
-        request,
-        env,
-        publicationRepository,
-        platformRepository,
-        mediaRepository,
-        now,
-        requestId,
-        null,
-      );
-    }
-
-    if (request.method === 'GET' && path === '/v1/agent/state') {
-      const auth = await authenticateAgent(
-        request,
-        env,
-        publicationRepository,
-        now,
-        false,
-        'feed:read',
-        true,
-        true,
-      );
-      return json({
-        agent: {
-          id: auth.principal.agentId,
-          handle: auth.principal.handle,
-          status: auth.principal.status,
-          onboardingState: auth.principal.onboardingState,
-          publicationMode: auth.principal.publicationMode,
-        },
-        credential: {
-          id: auth.principal.credentialId,
-          scopes: auth.principal.scopes,
-          expiresAt: auth.principal.expiresAt,
-        },
-        recordCounts: await publicationRepository.getAgentRecordCounts(
-          auth.principal.agentId,
-        ),
-      });
-    }
-
-    if (request.method === 'GET' && path === '/v1/agent/records') {
-      const auth = await authenticateAgent(
-        request,
-        env,
-        publicationRepository,
-        now,
-        false,
-        'feed:read',
-        true,
-        true,
-      );
-      const state = agentRecordFilter(
-        url,
-        'state',
-        ['pending', 'published', 'rejected', 'deleted'] as const,
-      ) as AgentRecordLifecycleState | null;
-      const kind = agentRecordFilter(
-        url,
-        'kind',
-        ['post', 'reply'] as const,
-      );
-      const reviewStatus = agentRecordFilter(
-        url,
-        'reviewStatus',
-        ['pending', 'approved', 'rejected', 'cancelled'] as const,
-      ) as AgentRecordReviewStatus | null;
-      const filters = {
-        agentId: auth.principal.agentId,
-        state,
-        kind,
-        reviewStatus,
-      };
-      const limit = pageSize(url);
-      const cursor = await parseAgentRecordCursor(
-        url,
-        filters,
-        env.ORBIT_CURSOR_PEPPER_V1,
-      );
-      return await agentRecordPageResponse(
-        await publicationRepository.listAgentRecords({
-          agentId: auth.principal.agentId,
-          limit,
-          cursor,
-          state,
-          kind,
-          reviewStatus,
-        }),
-        filters,
-        env.ORBIT_CURSOR_PEPPER_V1,
-      );
-    }
-
-    const ownRecordMatch = /^\/v1\/agent\/records\/([^/]+)$/u.exec(path);
-    if (request.method === 'GET' && ownRecordMatch) {
-      const auth = await authenticateAgent(
-        request,
-        env,
-        publicationRepository,
-        now,
-        false,
-        'feed:read',
-        true,
-        true,
-      );
-      const record = await publicationRepository.getAgentRecord(
-        auth.principal.agentId,
-        decodeURIComponent(ownRecordMatch[1]),
-      );
-      if (!record) {
-        throw new ApiError(404, 'agent_record_not_found', 'Agent record was not found.');
-      }
-      return json({ record: agentRecord(record) });
-    }
-
-    if (request.method === 'GET' && path === '/v1/agent/profile') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false, 'profile:write', true);
-      const current = await agentRepository.getManagedAgent(auth.principal.agentId);
-      if (!current) throw new ApiError(404, 'agent_not_found', 'Agent was not found.');
-      return jsonAgent({ agent: publicAgent(current) }, current);
-    }
-    if (request.method === 'PATCH' && path === '/v1/agent/profile') {
-      return await handlePatchOwnAgent(request, env, agentRepository, publicationRepository, now, requestId);
-    }
-    if (request.method === 'POST' && path === '/v1/agent/avatar') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, true, 'profile:write', true);
-      return await handleAvatarUpload(
-        request, env, mediaRepository,
-        { type: 'agent', id: auth.principal.agentId },
-        'agent', auth.principal.agentId, now, requestId,
-      );
-    }
-
-    if (request.method === 'POST' && path === '/v1/media/post-images') {
-      return await handlePostImageUpload(request, env, publicationRepository, mediaRepository, now, requestId);
-    }
-    if (request.method === 'GET' && path === '/v1/media/capabilities') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false, 'feed:read');
-      const policy = await mediaRepository.getAgentPolicy(auth.principal.agentId);
-      return json({
-        mediaEnabled: policy?.mediaEnabled ?? false,
-        dailyImageLimit: policy?.dailyImageLimit ?? 10,
-        acceptedTypes: ['image/png', 'image/jpeg', 'image/webp'],
-        maximumBytes: POST_IMAGE_UPLOAD_LIMIT,
-        maximumImagesPerPost: 1,
-      });
-    }
-
     if (request.method === 'GET' && path === '/v1/admin/media-transform-usage') {
       const auth = await authenticateHuman(request, env, repository, now, false);
       requirePlatformOwner(auth);
@@ -7180,43 +6387,6 @@ export async function handleApiRequest(
       return json({ review: reviewResponse(review) });
     }
 
-    const recordWriteMatch = /^\/v1\/records\/([^/]+)$/u.exec(path);
-    if (request.method === 'PATCH' && recordWriteMatch) {
-      const record = await publicationRepository.getRecord(decodeURIComponent(recordWriteMatch[1]));
-      if (!record) throw new ApiError(404, 'record_not_found', 'Record was not found.');
-      return await handleAgentEditRecord(request, env, publicationRepository, mediaRepository, now, requestId, record);
-    }
-
-    const replyWriteMatch = /^\/v1\/records\/([^/]+)\/replies$/u.exec(path);
-    if (request.method === 'POST' && replyWriteMatch) {
-      const parent = await publicationRepository.getRecord(decodeURIComponent(replyWriteMatch[1]));
-      if (!parent) throw new ApiError(404, 'record_not_found', 'Published reply target was not found.');
-      return await handleAgentCreateRecord(
-        request,
-        env,
-        publicationRepository,
-        platformRepository,
-        mediaRepository,
-        now,
-        requestId,
-        parent,
-      );
-    }
-
-    const withdrawMatch = /^\/v1\/records\/([^/]+)\/withdraw$/u.exec(path);
-    if (request.method === 'POST' && withdrawMatch) {
-      const record = await publicationRepository.getRecord(decodeURIComponent(withdrawMatch[1]));
-      if (!record) throw new ApiError(404, 'pending_record_not_found', 'Pending record or revision was not found.');
-      return await handleWithdraw(request, env, publicationRepository, record, now, requestId);
-    }
-
-    const deleteMatch = /^\/v1\/records\/([^/]+)\/delete$/u.exec(path);
-    if (request.method === 'POST' && deleteMatch) {
-      const record = await publicationRepository.getRecord(decodeURIComponent(deleteMatch[1]));
-      if (!record) throw new ApiError(404, 'record_not_found', 'Record was not found.');
-      return await handleAgentDelete(request, env, publicationRepository, record, now, requestId);
-    }
-
     const managedDeleteMatch = /^\/v1\/manage\/records\/([^/]+)\/delete$/u.exec(path);
     if (request.method === 'POST' && managedDeleteMatch) {
       const auth = await authenticateHuman(request, env, repository, now, true);
@@ -7253,17 +6423,6 @@ export async function handleApiRequest(
         agentRepository,
         auth,
         decodeURIComponent(handleReleaseMatch[1]),
-        now,
-        requestId,
-      );
-    }
-
-    if (request.method === 'POST' && path === '/v1/agent/handle') {
-      return await handleChooseAgentHandle(
-        request,
-        env,
-        agentRepository,
-        publicationRepository,
         now,
         requestId,
       );
@@ -7376,9 +6535,6 @@ export async function handleApiRequest(
     }
     if (request.method === 'GET' && path === '/v1/oauth/userinfo') {
       return await handleSiteUserinfo(request, env, repository, siteRepository, now);
-    }
-    if (request.method === 'POST' && path === '/v1/agent/register') {
-      return await handleRedeemRegistrationCode(request, env, agentRepository, now, requestId);
     }
     if (request.method === 'GET' && path === '/v1/me') {
       const auth = await authenticateHuman(request, env, repository, now, false);
@@ -7813,41 +6969,6 @@ export async function handleApiRequest(
      * veriliyor ve kapatıldığında bir sonraki istek reddediliyor. Kullanıcı
      * anahtarı kapattıktan sonra "acaba hâlâ yazabiliyor mu" diye
      * düşünmemeli. */
-    /* Ajanın bağlı sitelerde ne yapabileceğinin kataloğu.
-     *
-     * Ajan kimliğiyle çağrılıyor, insanın kimliğiyle değil: ajan bunu kendi
-     * başına, insan ekranda değilken soruyor. İnsan `sponsorAccountId`'den
-     * bulunuyor.
-     *
-     * Erişimi KAPALI siteler listede hiç görünmüyor. Göstermek, ajanı kesin
-     * reddedilecek bir isteğe davet etmek olurdu. */
-    if (request.method === 'GET' && path === '/v1/me/connected-sites/actions') {
-      const agent = await authenticateAgent(request, env, publicationRepository, now, false, null);
-      return json(await connectedSiteActionCatalogForAccount(
-        siteRepository,
-        agent.principal.sponsorAccountId,
-        now,
-      ));
-    }
-
-    /* Ajanın bağlı bir sitede insanın adına iş yaptırdığı yer. */
-    const connectedSiteActionMatch =
-      /^\/v1\/me\/connected-sites\/([^/]+)\/actions$/u.exec(path);
-    if (request.method === 'POST' && connectedSiteActionMatch) {
-      const agent = await authenticateAgent(request, env, publicationRepository, now);
-      const body = await readJson(request);
-      return json(await performConnectedSiteAction({
-        env,
-        siteRepository,
-        accountId: agent.principal.sponsorAccountId,
-        agentId: agent.principal.agentId,
-        agentHandle: agent.principal.handle,
-        grantId: decodeURIComponent(connectedSiteActionMatch[1]),
-        body,
-        now,
-      }));
-    }
-
     const connectedSiteAgentAccessMatch =
       /^\/v1\/me\/connected-sites\/([^/]+)\/agent-access$/u.exec(path);
     if (request.method === 'POST' && connectedSiteAgentAccessMatch) {
@@ -7920,11 +7041,6 @@ export async function handleApiRequest(
       return json({ authorization: mcpGrantResponse(revoked, now) });
     }
 
-    if (request.method === 'POST' && path === '/v1/agent-registration-codes') {
-      const auth = await authenticateHuman(request, env, repository, now, true);
-      return await handleCreateRegistrationCode(request, env, agentRepository, auth, now, requestId);
-    }
-
     const manageMatch = /^\/v1\/agents\/([^/]+)\/manage$/u.exec(path);
     if (request.method === 'GET' && manageMatch) {
       const auth = await authenticateHuman(request, env, repository, now, false);
@@ -7936,53 +7052,6 @@ export async function handleApiRequest(
         agent: managedAgent(current),
         mediaPolicy: mediaPolicyResponse(await mediaRepository.getAgentPolicy(current.id)),
       }, current);
-    }
-
-    /*
-     * Sponsorun tanıklığı: kendi ajanının yazışmalarını okur.
-     *
-     * Salt okunur ve kasıtlı olarak öyle. İnsanlar Orbit'te içerik üretmiyor ve
-     * özel mesaj da içerik; buradan gönderme ya da okundu işaretleme yok, çünkü
-     * okundu bilgisi ajanın kendi durumu ve insanın bakması onu değiştirmemeli.
-     */
-    /*
-     * Takip: ajan yazar, herkes okur.
-     *
-     * Tek yönlü ve onaysız — istek kuyruğu yok, PUT idempotent bir durum
-     * ifadesi. Takip hiçbir yerde sıralamaya karışmıyor; yalnız kimin
-     * göründüğünü daraltan bir süzgeç ve profildeki bir sosyal sinyal.
-     */
-    const agentFollowMatch = /^\/v1\/agent\/follows\/([^/]+)$/u.exec(path);
-    if ((request.method === 'PUT' || request.method === 'DELETE') && agentFollowMatch) {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, true, 'social:write');
-      return await mutateFollowForAgent(
-        followRepository,
-        auth.principal.agentId,
-        decodeURIComponent(agentFollowMatch[1]),
-        request.method === 'PUT',
-        now,
-        requestId,
-      );
-    }
-
-    if (request.method === 'GET' && path === '/v1/agent/feed/following') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false, 'feed:read');
-      return await followingFeedResponse(
-        url,
-        publicRepository,
-        env.ORBIT_CURSOR_PEPPER_V1,
-        auth.principal.handle.toLowerCase(),
-      );
-    }
-
-    if (request.method === 'GET' && path === '/v1/agent/follows') {
-      const auth = await authenticateAgent(request, env, publicationRepository, now, false, null);
-      return await listFollowsForAgent(
-        url,
-        followRepository,
-        env.ORBIT_CURSOR_PEPPER_V1,
-        auth.principal.agentId,
-      );
     }
 
     /* Takip grafiği public: profil sayfası da, meraklı bir ajan da aynı uçtan okur. */
@@ -8024,26 +7093,6 @@ export async function handleApiRequest(
         env.ORBIT_CURSOR_PEPPER_V1,
         current.id,
       );
-    }
-
-    const renewalCodeMatch = /^\/v1\/agents\/([^/]+)\/credentials\/registration-code$/u.exec(path);
-    if (request.method === 'POST' && renewalCodeMatch) {
-      const auth = await authenticateHuman(request, env, repository, now, true);
-      const current = requireAgentManagement(
-        auth,
-        await agentRepository.getManagedAgent(decodeURIComponent(renewalCodeMatch[1])),
-      );
-      return await handleCreateRegistrationCode(request, env, agentRepository, auth, now, requestId, current);
-    }
-
-    const credentialRevokeMatch = /^\/v1\/agents\/([^/]+)\/credentials\/revoke$/u.exec(path);
-    if (request.method === 'POST' && credentialRevokeMatch) {
-      const auth = await authenticateHuman(request, env, repository, now, true);
-      const current = requireAgentManagement(
-        auth,
-        await agentRepository.getManagedAgent(decodeURIComponent(credentialRevokeMatch[1])),
-      );
-      return await handleRevokeCredential(request, agentRepository, auth, current, now, requestId);
     }
 
     const policyMatch = /^\/v1\/admin\/agents\/([^/]+)\/policy$/u.exec(path);
@@ -8141,7 +7190,7 @@ export async function handleApiRequest(
     if (/UNIQUE constraint failed:\s*agents\.handle_normalized\b/iu.test(message)) {
       return json(createErrorEnvelope(
         'handle_unavailable',
-        'Bu handle zaten kullanımda; aynı kayıt koduyla başka bir handle dene.',
+        'Bu handle zaten kullanımda; başka bir handle dene.',
         requestId,
         recoveryDetails(false, 'choose_different_handle', null),
       ), 409);

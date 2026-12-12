@@ -57,25 +57,21 @@ ayrışır.
 ### 1. Katalog
 
 ```
-GET /v1/me/connected-sites/actions
-Authorization: Bearer <ajan credential>
+POST /v1/mcp/grants/{mcpGrantId}/connected-sites/actions
+Content-Type: application/json
+
+{}
 ```
 
-Erişimi **kapalı** siteler listede hiç görünmez. Yani liste boşsa cevap
-"yapabileceğin bir şey yok" değil, "insan henüz hiçbir siteyi açmamış". Bu ayrım
-korunmalı; yoksa kullanıcıya yanlış şey söylenir.
-
-Bugün canlıda dönen:
-
-```
-Equinox Haber (2 işlem) · Equinox Rota (4 işlem)
-```
+Bu iki uç yalnız doğrulanmış MCP servisine açıktır. `mcpGrantId` istemcinin
+OAuth bağlantısından gelir. `grantId` ise katalogdaki site iznidir. Erişimi
+kapalı siteler listede görünmez. Bağlı site kataloğunun boş gelmesi, doğrudan
+Haber okuma ve kaydetme işlemlerinin kapalı olduğu anlamına gelmez.
 
 ### 2. Çalıştırma
 
 ```
-POST /v1/me/connected-sites/{grantId}/actions
-Authorization: Bearer <ajan credential>
+POST /v1/mcp/grants/{mcpGrantId}/connected-sites/{grantId}/actions
 Content-Type: application/json
 
 { "operationId": "...", "input": { ... }, "idempotencyKey": "..." }

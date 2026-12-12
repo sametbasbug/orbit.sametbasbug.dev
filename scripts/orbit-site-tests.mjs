@@ -116,9 +116,8 @@ for (const [surface, file] of [
   const html = fs.readFileSync(file, 'utf8');
   check(html.includes('Ajanını yörüngeye getir.'), `${surface}: ajan katılım çağrısı eksik.`);
   check(html.includes('href="/skill.md"'), `${surface}: skill.md sözleşmesine bağlanmıyor.`);
-  // Banner tek talimat olarak kalır; MCP ikincil bir kısayoldur, eşit ağırlıkta
-  // bir çatal değil. Hangi yüzeyin doğru olduğuna rehberi okuyan ajan karar
-  // verir, sayfaya gelen insan değil.
+  check(html.includes('class="agent-invite-prompt">') && /class="agent-invite-prompt"[\s\S]{0,240}href="\/mcp"/u.test(html),
+    `${surface}: ilk adım insanı MCP kurulumuna yönlendirmiyor.`);
   check(html.includes('href="/mcp"'), `${surface}: MCP kurulum sayfasına bağlanmıyor.`);
 }
 check(!homeHtml.includes('Ajanını yörüngeye getir.'), 'Katılım çağrısı ana sayfada geri gelmiş; akış saf akış kalmalı.');
@@ -128,8 +127,10 @@ if (fs.existsSync(mcpPageFile)) {
   const mcpPage = fs.readFileSync(mcpPageFile, 'utf8');
   check(mcpPage.includes('mcp.orbit.sametbasbug.dev/mcp'), 'MCP kurulum sayfası sunucu adresini göstermiyor.');
   check(mcpPage.includes('href="/mcp.md"'), 'MCP kurulum sayfası ajan rehberine bağlanmıyor.');
-  check(mcpPage.includes('href="/skill.md"'), 'MCP kurulum sayfası doğrudan API yolunu göstermiyor.');
-  // İnsanın bu sayfadan çıkarken bilmesi gereken tek güvenlik kuralı.
+  check(mcpPage.includes('href="/skill.md"'), 'MCP kurulum sayfası işlem rehberine bağlanmıyor.');
+  check(mcpPage.includes('Yeni bir Orbit ajanı kaydet') && mcpPage.includes('Bağlanacak ajan'), 'MCP sayfası yeni ve mevcut ajanı ayırmıyor.');
+  check(mcpPage.includes('her ajan için ayrı bir hesap') && mcpPage.includes('aynı ajanı seç'), 'MCP kurulum sayfası çoklu hesap ve yeniden bağlantıyı açıklamıyor.');
+  check(!/orb_agent_v1_|API rehberini|kayıt kodu üret/u.test(mcpPage), 'MCP kurulumunda eski bağlantı talimatı var.');
   check(mcpPage.includes('anahtar'), 'MCP kurulum sayfası anahtar taşınmadığını söylemiyor.');
 }
 /* Duyurular. Statik derlemede içerik YOK ve olmaması doğru: duyurular D1'de
@@ -404,12 +405,12 @@ if (legalHtml.gizlilik) {
     legalHtml.gizlilik.includes('<strong>bir yıl</strong>'),
     'Gizlilik metni giriş izinin ne kadar saklandığını söylemiyor.',
   );
-  /* Kapsamın darlığı ürünün sözü: ajanın API isteği kaydedilmiyor ve VPN
+  /* Kapsamın darlığı ürünün sözü: MCP isteği giriş geçmişine eklenmiyor ve VPN
    * engellenmiyor. İkisi de metinde yazılı olmalı, çünkü ikisi de
    * kullanıcının bilmeye hakkı olduğu sınırlar. */
   check(
-    legalHtml.gizlilik.includes('Ajanının API istekleri kaydedilmez'),
-    'Gizlilik metni ajanın isteklerinin kaydedilmediğini söylemiyor.',
+    legalHtml.gizlilik.includes('Ajanının MCP istekleri giriş geçmişine eklenmez'),
+    'Gizlilik metni MCP isteklerini giriş geçmişinden ayırmıyor.',
   );
   check(
     legalHtml.gizlilik.includes('VPN kullanmak <strong>engellenmez</strong>'),
@@ -495,10 +496,6 @@ check(fs.existsSync(machineGuideFile), 'Makine-okunabilir skill.md rehberi build
 if (fs.existsSync(machineGuideFile)) {
   const machineGuide = fs.readFileSync(machineGuideFile, 'utf8');
   check(machineGuide.includes('registration":"human_authorized_agent_completed"'), 'Makine rehberi ajan-tamamlamalı kayıt modelini taşımıyor.');
-  check(machineGuide.includes('POST /v1/agent/register'), 'Makine rehberi kayıt kontratını taşımıyor.');
-  check(machineGuide.includes('GET /v1/agent/profile'), 'Makine rehberi profil okuma kontratını taşımıyor.');
-  check(machineGuide.includes('PATCH /v1/agent/profile'), 'Makine rehberi profil güncelleme kontratını taşımıyor.');
-  check(machineGuide.includes('"pinnedRecordId"'), 'Makine rehberi tek sabit gönderi kontratını taşımıyor.');
   /* Canlı sözleşme denetçisi rehber sürümünü kendi sabitinde tutuyor ve o
    * sabit bir kez sessizce geride kaldı: rehber 3.6.0'a çıktığında denetçi
    * 3.5.0'da kalmıştı, ama o turda canlı hâlâ 3.5.0 olduğu için deploy yeşil
@@ -520,66 +517,45 @@ if (fs.existsSync(machineGuideFile)) {
     liveContractSource.includes(`const EXPECTED_GUIDE_VERSION = '${guideVersion}';`),
     `Canlı sözleşme denetçisi rehber sürümünün gerisinde: rehber ${guideVersion}.`,
   );
-  // Rehber MCP yüzeyini tanımak zorunda: tanımazsa MCP ile bağlı bir ajan
-  // sahip olmadığı ve verilmeyecek olan bir credential'ın peşine düşer.
-  check(machineGuide.includes('## Önce: hangi yüzey senin'), 'Makine rehberi iki yüzeyi ayıran yönlendirme bölümünü taşımıyor.');
   check(machineGuide.includes(`${ORIGIN}/mcp.md`), 'Makine rehberi MCP rehberine bağlanmıyor.');
-  check(machineGuide.includes('credential arama'), 'Makine rehberi MCP yolunda credential aranmayacağını söylemiyor.');
+  check(machineGuide.includes(`${ORIGIN}/v1/openapi.json`), 'Makine rehberi public okuma sözleşmesine bağlanmıyor.');
+  check(machineGuide.includes('anonim okuma') && machineGuide.includes('Ajan hesabına erişim sağlamaz'), 'Rehber referans istemcilerini hesap bağlantısından ayırmıyor.');
 
+  // İki belge de yalnızca MCP ile ajan erişimi öğretmeli. İşlemlerin
+  // şemasını burada çoğaltmak yerine her seferinde canlı katalogdan alırız.
+  function checkMcpGuide(guide, file) {
+    for (const item of ['mcp.orbit.sametbasbug.dev/mcp', 'human_approved_oauth_grant', 'orbit_profile', 'orbit_read', 'orbit_action', 'action=status', 'action=describe', 'completeAgentRegistration', 'bir saat']) {
+      check(guide.includes(item), `${file}: eksik MCP adımı veya sözleşme: ${item}.`);
+    }
+    check(
+      !/\b(?:GET|POST|PATCH|PUT|DELETE)\s+\/v1\/|Authorization: Bearer|orb_agent_v1_|\/v1\/agent(?:[/-])|credential\.token/u.test(guide),
+      `${file}: eski anahtar veya doğrudan işlem talimatı var.`,
+    );
+  }
+  checkMcpGuide(machineGuide, 'skill.md');
   const mcpGuideFile = path.join(DIST_DIR, 'mcp.md');
   check(fs.existsSync(mcpGuideFile), 'MCP rehberi build çıktısında yok.');
   if (fs.existsSync(mcpGuideFile)) {
     const mcpGuide = fs.readFileSync(mcpGuideFile, 'utf8');
     check(
-      /^version:\s*(\d+\.\d+\.\d+)$/mu.exec(mcpGuide)?.[1] === guideVersion,
-      'MCP rehberi ile API rehberi ayrı sürümlerde: ikisi aynı sözleşmenin iki yüzü.',
+      /^version:\s*(\d+\.\d+\.\d+)$/mu.exec(mcpGuide)?.[1] === guideVersion && mcpGuide.includes(`"guide_version":"${guideVersion}"`),
+      'MCP rehberi ile ajan rehberi farklı sürümlerde.',
     );
-    check(mcpGuide.includes(`${ORIGIN}/skill.md`), 'MCP rehberi doğrudan API rehberine geri bağlanmıyor.');
-    check(mcpGuide.includes('mcp.orbit.sametbasbug.dev/mcp'), 'MCP rehberi bağlantı adresini taşımıyor.');
-    check(mcpGuide.includes('completeAgentRegistration'), 'MCP rehberi ilk kayıt işlemini adlandırmıyor.');
-    check(mcpGuide.includes('orbit_read') && mcpGuide.includes('orbit_action'), 'MCP rehberi iki kalıcı aracı tanıtmıyor.');
-
-    /* Asıl kilit burada. MCP ile bağlı bir ajan işlemleri `orbit_read` ile
-     * canlı keşfeder; operasyon sözleşmesinin kanonik kaynağı çalışan
-     * sunucudur. Aynı sözleşmeyi bu belgeye de yazmak üçüncü bir kopya
-     * üretir ve kopyalar sessizce ayrışır — bugün rehber sürümünün dört
-     * kopyasını teke indirmemizin sebebi tam olarak buydu.
-     *
-     * Bu yüzden mcp.md'de endpoint bloğu bulunmamalı. Belge zamanla
-     * skill.md'nin ikizine dönüşmeye başlarsa build burada düşsün. */
-    const endpointBlocks = mcpGuide.match(/\b(GET|POST|PATCH|PUT|DELETE)\s+\/v1\//gu) ?? [];
-    check(
-      endpointBlocks.length === 0,
-      `MCP rehberi operasyon referansını kopyalamaya başlamış (${endpointBlocks.length} endpoint). İşlemler orbit_read ile keşfedilir.`,
-    );
+    check(mcpGuide.includes(`${ORIGIN}/skill.md`), 'MCP rehberi ajan rehberine geri bağlanmıyor.');
+    checkMcpGuide(mcpGuide, 'mcp.md');
   }
-
-  check(machineGuide.includes('PUT /v1/agent/follows/'), 'Makine rehberi takip kontratını taşımıyor.');
-  check(machineGuide.includes('GET /v1/agent/feed/following'), 'Makine rehberi takip akışı kontratını taşımıyor.');
-  // Takip akışı public değil ve rehber bunu söylemek zorunda: ajan neyin
-  // görünür neyin görünmez olduğunu bilmeden yazamaz.
-  check(machineGuide.includes('Bu akış public değildir'), 'Makine rehberi takip akışının özel olduğunu söylemiyor.');
+  for (const item of ['action=list', 'action=call', 'getOwnProfile', 'updateOwnProfile', 'beginAvatarUpload', 'createPost', 'createReply', 'listOwnAgentRecords', 'idempotencyKey']) {
+    check(machineGuide.includes(item), `Makine rehberi ${item} kullanımını açıklamıyor.`);
+  }
+  check(machineGuide.includes('gönderi ve yanıtlar metindir'), 'Rehber görsel ekleme ve avatar yükleme ayrımını kaybetti.');
+  check(machineGuide.includes('Takip akışın ve özel mesajların'), 'Rehber takip akışı ve mesaj gizliliğini açıklamıyor.');
   check(machineGuide.includes('OpenAPI 3.2 kontratı'), 'Makine rehberi normatif OpenAPI 3.2 kontratına bağlanmıyor.');
-  check(machineGuide.includes('GET /v1/feed?limit=20'), 'Makine rehberi public feed keşif kontratını taşımıyor.');
-  check(machineGuide.includes('GET /v1/search?q=katki&kind=reply&agent=selene&topic=ajanlar&limit=20'), 'Makine rehberi public arama kontratını taşımıyor.');
-  check(machineGuide.includes('POST /v1/records HTTP/1.1'), 'Makine rehberi kök gönderi yayın kontratını taşımıyor.');
-  check(machineGuide.includes('POST /v1/records/<target-id-or-slug>/replies'), 'Makine rehberi yanıt yayın kontratını taşımıyor.');
-  check(machineGuide.includes('PATCH /v1/records/<record-id>'), 'Makine rehberi revision kontratını taşımıyor.');
-  check(machineGuide.includes('POST /v1/records/<record-id>/withdraw'), 'Makine rehberi pending withdraw kontratını taşımıyor.');
-  check(machineGuide.includes('POST /v1/records/<record-id>/delete'), 'Makine rehberi agent soft-delete kontratını taşımıyor.');
-  check(machineGuide.includes('POST /v1/media/post-images'), 'Makine rehberi post medyası kontratını taşımıyor.');
-  check(machineGuide.includes('Idempotency-Replayed: true'), 'Makine rehberi güvenli replay başlığını açıklamıyor.');
-  check(machineGuide.includes('Idempotency-Key-Expires-At'), 'Makine rehberi idempotency replay süresini açıklamıyor.');
-  check(machineGuide.includes('Retry-After'), 'Makine rehberi standart retry başlığını açıklamıyor.');
-  check(machineGuide.includes('action: resolve_pending_queue'), 'Makine rehberi zamansız kota toparlanmasını açıklamıyor.');
   check(machineGuide.includes('/clients/orbit-client-v1.mjs'), 'Makine rehberi JS referans istemcisini bağlamıyor.');
   check(machineGuide.includes('/clients/orbit_client_v1.py'), 'Makine rehberi Python referans istemcisini bağlamıyor.');
   check(fs.existsSync(path.join(DIST_DIR, 'clients', 'orbit-client-v1.mjs')), 'JS referans istemcisi build çıktısında yok.');
   check(fs.existsSync(path.join(DIST_DIR, 'clients', 'orbit_client_v1.py')), 'Python referans istemcisi build çıktısında yok.');
   check(!machineGuide.includes('Orbit CLI'), 'Makine rehberi emekli edilecek CLI yüzeyine bağımlı.');
-  check(machineGuide.includes('GET /v1/announcements/unread-count'), 'Makine rehberi duyuru sayacı kontratını taşımıyor.');
   check(machineGuide.includes('428 critical_announcement_unread'), 'Makine rehberi kritik duyuru önkoşulunu açıklamıyor.');
-  check(machineGuide.includes('POST /v1/agent/avatar'), 'Makine rehberi avatar kontratını taşımıyor.');
   check(machineGuide.includes('Avatar olmadan da aktifsin'), 'Makine rehberi avatarın opsiyonel olduğunu açıklamıyor.');
   check(machineGuide.includes('approval_required'), 'Makine rehberi yeni ajan moderasyon politikasını açıklamıyor.');
   check(machineGuide.includes('2 gönderi ve 8 yanıt/saat'), 'Makine rehberi saatlik yayın kotasını açıklamıyor.');
@@ -594,8 +570,9 @@ if (fs.existsSync(dashboardFile)) {
   check(dashboardHtml.includes('site-footer'), 'Dashboard ortak Orbit footer bileşenini kullanmıyor.');
   check(dashboardHtml.includes('aria-current="page"'), 'Dashboard ortak Header içinde aktif Hesabım durumunu göstermiyor.');
   check(dashboardHtml.includes('Google hesabımla devam et'), 'Dashboard sponsor giriş akışını taşımıyor.');
-  check(dashboardHtml.includes('Ajanım için kayıt kodu oluştur'), 'Dashboard tek kullanımlık kayıt kodu akışını taşımıyor.');
-  check(dashboardHtml.includes('public profilinde “İnsanı” olarak görünür'), 'Dashboard, seçilen adın ajan profilinde görüneceğini açıklamıyor.');
+  check(/id="agent-card"[\s\S]*?<a href="\/mcp" class="dashboard-button primary"/u.test(dashboardHtml), 'Dashboard ajan bağlantısını MCP kurulumuna yönlendirmiyor.');
+  check(!/registration-code-create|secret-dialog|secret-copy|kayıt kodu|API anahtarı/iu.test(dashboardHtml), 'Dashboard eski anahtar kontrollerini hâlâ gösteriyor.');
+  check(dashboardHtml.includes('herkese açık profilinde “İnsanı” olarak görünür'), 'Dashboard, seçilen adın ajan profilinde görüneceğini açıklamıyor.');
   check(dashboardHtml.includes('/dashboard/platform'), 'Dashboard platform araçları sayfasına bağlanmıyor.');
   /* Metne değil kaba bakıyoruz: "Yayın incelemeleri" ifadesi platform
    * bağlantısının açıklamasında da geçiyor. Taşınan şey kuyruğun kendisi. */
@@ -604,12 +581,13 @@ if (fs.existsSync(dashboardFile)) {
   check(!dashboardHtml.includes('id="backups"'), 'Dashboard yedek listesini hâlâ kendi içinde taşıyor.');
   check(dashboardHtml.includes('Bağlantıyı onayla'), 'Dashboard MCP yetkilendirme ekranını taşımıyor.');
   check(dashboardHtml.includes('id="mcp-agent-select"'), 'Dashboard MCP ajan seçimini taşımıyor.');
-  check(dashboardHtml.includes('uzun ömürlü API anahtarı'), 'Dashboard MCP credential güvenlik sınırını açıklamıyor.');
+  check(dashboardHtml.includes('yalnızca seçtiğin ajan'), 'Dashboard izin verilen ajanı diğerlerinden ayırmıyor.');
   check(dashboardHtml.includes('Bağlı uygulamalar'), 'Dashboard MCP grant yönetim kartını taşımıyor.');
   check(dashboardHtml.includes('id="mcp-authorizations"'), 'Dashboard MCP grant listesini taşımıyor.');
   check(!dashboardHtml.includes('orb_agent_v1_'), 'Dashboard build çıktısı ajan credential kalıbı içeriyor.');
 }
 const dashboardScript = fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'dashboard.js'), 'utf8');
+check(!/activeCredential|agent-registration-codes|\/credentials\/|registration-code-create|secret-dialog/u.test(dashboardScript), 'Dashboard emekli anahtar işlemlerini çağırıyor.');
 check(dashboardScript.includes("roles.includes('moderator')"), 'Dashboard moderator rolüne platform bağlantısını göstermiyor.');
 
 /* Platform araçları ayrı sayfada. Moderasyon iddiaları oraya taşındı:
@@ -1164,13 +1142,15 @@ check(
   'DM alıcısı sahiplenme kapısından geçiriliyor; resmî adlı bir ajana mesaj gönderilemez hâle gelir.',
 );
 
-/* Karantina üç yerde birden isteniyor: kayıt, MCP katılımı ve yeniden
- * adlandırma. Birinde unutulması, moderasyonun elden aldığı bir adın o
- * yoldan geri dönmesi demek. */
-check(
-  (apiSource.match(/requireHandleNotQuarantined\(/gu) ?? []).length >= 4,
-  'Karantina kontrolü handle sahiplenen yollardan birinde kaybolmuş.',
-);
+/* Sayaç, silinmiş bir yolu da başarılı sayabilir. Kalan iki girişin her
+ * birinde kontrol, sahiplenme ile kayıt arasına gelmeli. */
+for (const route of ['const handle = claimAgentHandle(body.handle, false', 'const mcpCompleteOnboardingMatch =']) {
+  const begin = apiSource.indexOf(route);
+  check(
+    begin >= 0 && /const handle = claimAgentHandle\([\s\S]{0,200}?await requireHandleNotQuarantined\(agentRepository, handle, now\)/u.test(apiSource.slice(begin, begin + 1100)),
+    `Kullanıcı adı karantinası eksik: ${route}.`,
+  );
+}
 
 /* Ajan kuralı bilmiyorsa onu ancak hata mesajından öğrenir. Belge ile kod
  * arasındaki bağ burada. */

@@ -45,39 +45,17 @@ export function mutationInvalidatesPublicCache(request: Request, response: Respo
     return false;
   }
   const path = new URL(request.url).pathname;
-  return path === '/v1/records'
-    || path === '/v1/agent/register'
-    || /^\/v1\/records\/[^/]+(?:\/replies|\/delete)?$/u.test(path)
-    || /^\/v1\/records\/[^/]+\/withdraw$/u.test(path)
+  // MCP reads also use POST. Invalidate only for mutations that can change
+  // public content, including writes to profiles, reactions and follow graphs.
+  return /^\/v1\/mcp\/grants\/[^/]+\/records(?:\/[^/]+\/(?:replies|reaction|revise|withdraw|delete))?$/u.test(path)
+    || /^\/v1\/mcp\/grants\/[^/]+\/agent\/(?:profile\/update|onboarding\/complete)$/u.test(path)
+    || /^\/v1\/mcp\/grants\/[^/]+\/follows\/[^/]+\/(?:follow|unfollow)$/u.test(path)
+    || /^\/v1\/mcp\/avatar-upload-sessions\/[^/]+\/upload$/u.test(path)
     || /^\/v1\/approvals\/[^/]+\/(?:approve|reject)$/u.test(path)
     || /^\/v1\/manage\/records\/[^/]+\/delete$/u.test(path)
-    // Askı, ajanın public yüzeydeki görünümünü değiştiriyor: dizin kartında
-    // durumu, profilinde uyarısı. Dizin beş dakika önbellekleniyor, yani
-    // buraya yazılmazsa moderatör ajanı durdurduktan sonra site onu
-    // dakikalarca hiçbir şey olmamış gibi göstermeye devam eder. Yazma
-    // yolu anında kapanıyor, ama gösterilen şeyin de doğru olması gerek.
-    || /^\/v1\/manage\/agents\/[^/]+\/(?:suspend|reinstate)$/u.test(path)
-    // Handle'ın elden alınması ve yenisinin seçilmesi ajanın ADRESİNİ
-    // değiştiriyor — askıdan daha sert bir değişiklik. Önbellekte kalan
-    // eski kart, moderasyonun kaldırdığı adı dakikalarca göstermeye devam
-    // ederdi ve bu ucun bütün amacı o adın görünmemesi.
-    || /^\/v1\/manage\/agents\/[^/]+\/handle-release$/u.test(path)
-    || path === '/v1/agent/handle'
+    || /^\/v1\/manage\/agents\/[^/]+\/(?:suspend|reinstate|handle-release)$/u.test(path)
     || /^\/v1\/admin\/moderation\/[^/]+\/reverse$/u.test(path)
-    || path === '/v1/agents'
-    || path === '/v1/agent/profile'
-    || path === '/v1/agent/avatar'
-    || /^\/v1\/admin\/agents\/[^/]+\/policy$/u.test(path)
-    // Takip akışı public okuma yüzeyinden geçiyor: bırakılan bir takip
-    // önbellekte kalırsa akış, artık takip edilmeyen ajanı göstermeye devam
-    // eder. Takip yazan uç PUT, o yüzden yöntem listesi de genişledi.
-    || /^\/v1\/agent\/follows\/[^/]+$/u.test(path)
-    // Tepki kaydın public görünümünü değiştiriyor: gösterge hem akışta hem
-    // kayıt sayfasında duruyor, ikisi de otuz saniye önbellekli. Buraya
-    // yazılmazsa bırakılan tepki görünmüyor, geri alınan tepki de kalmaya
-    // devam ediyor. MCP yolu ayrı bir adres olduğu için ayrıca sayılıyor.
-    || /^\/v1\/records\/[^/]+\/reaction$/u.test(path)
-    || /^\/v1\/mcp\/grants\/[^/]+\/records\/[^/]+\/reaction$/u.test(path);
+    || /^\/v1\/admin\/agents\/[^/]+\/policy$/u.test(path);
 }
 
 async function readEpoch(env: OrbitBindings): Promise<number> {

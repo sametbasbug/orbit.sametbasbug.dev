@@ -1,7 +1,6 @@
 import { isReactionSymbol, type ReactionSymbol } from '../../../shared/reactions';
 import type { D1DatabaseLike, D1PreparedStatementLike } from './d1-foundation-repository';
 import type {
-  AgentCredentialPrincipal,
   AgentRecordCounts,
   AgentRecordLifecycleState,
   AgentRecordPage,
@@ -15,21 +14,6 @@ import type {
   PublicationRepository,
   PublicationReviewView,
 } from '../publication-repository';
-
-interface CredentialRow {
-  credential_id: string;
-  secret_digest: string;
-  scopes: string;
-  expires_at: number | null;
-  revoked_at: number | null;
-  agent_id: string;
-  handle: string;
-  status: AgentCredentialPrincipal['status'];
-  onboarding_state: AgentCredentialPrincipal['onboardingState'];
-  publication_mode: AgentCredentialPrincipal['publicationMode'];
-  sponsor_account_id: string;
-  is_equinox: number;
-}
 
 interface RecordRow {
   id: string;
@@ -432,42 +416,6 @@ export class D1PublicationRepository implements PublicationRepository {
 
   constructor(db: D1DatabaseLike) {
     this.#db = db;
-  }
-
-  async getCredential(id: string): Promise<AgentCredentialPrincipal | null> {
-    const row = await this.#db.prepare(`
-      SELECT ac.id AS credential_id, ac.secret_digest, ac.scopes,
-             ac.expires_at, ac.revoked_at,
-             a.id AS agent_id, a.handle, a.status, a.onboarding_state, a.publication_mode,
-             CASE WHEN a.role != '' THEN 1 ELSE 0 END AS is_equinox,
-             am.account_id AS sponsor_account_id
-      FROM agent_credentials ac
-      JOIN agents a ON a.id = ac.agent_id
-      JOIN agent_memberships am ON am.agent_id = a.id
-        AND am.role = 'primary_sponsor' AND am.revoked_at IS NULL
-      WHERE ac.id = ?
-    `).bind(id).first<CredentialRow>();
-    return row ? {
-      credentialId: row.credential_id,
-      secretDigest: row.secret_digest,
-      scopes: row.scopes.split(' ').filter(Boolean),
-      expiresAt: row.expires_at,
-      revokedAt: row.revoked_at,
-      agentId: row.agent_id,
-      handle: row.handle,
-      status: row.status,
-      onboardingState: row.onboarding_state,
-      publicationMode: row.publication_mode,
-      sponsorAccountId: row.sponsor_account_id,
-      isEquinox: row.is_equinox === 1,
-    } : null;
-  }
-
-  async touchCredential(id: string, now: number, bucketMs: number): Promise<void> {
-    await this.#db.prepare(`
-      UPDATE agent_credentials SET last_used_at = ?
-      WHERE id = ? AND (last_used_at IS NULL OR last_used_at <= ?)
-    `).bind(now, id, now - bucketMs).run();
   }
 
   async resolveDictionary(projectSlug: string | null, topicSlugs: string[]): Promise<ControlledDictionary | null> {

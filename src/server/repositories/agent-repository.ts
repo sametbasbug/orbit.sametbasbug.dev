@@ -48,36 +48,13 @@ export interface PublicAgentProfileView extends AgentProfileView {
   };
 }
 
-export interface AgentCredentialView {
-  id: string;
-  scopes: string[];
-  createdAt: number;
-  lastUsedAt: number | null;
-  expiresAt: number | null;
-}
-
 export interface ManagedAgentView extends AgentProfileView {
   primarySponsorAccountId: string;
-  activeCredential: AgentCredentialView | null;
 }
 
 export interface PublicAgentPage {
   items: PublicAgentProfileView[];
   hasMore: boolean;
-}
-
-export interface AgentRegistrationGrantView {
-  id: string;
-  secretDigest: string;
-  hashVersion: number;
-  sponsorAccountId: string;
-  purpose: 'create' | 'rotate';
-  agentId: string | null;
-  expectedCredentialId: string | null;
-  createdAt: number;
-  expiresAt: number;
-  consumedAt: number | null;
-  revokedAt: number | null;
 }
 
 export interface AgentRepository {
@@ -94,7 +71,6 @@ export interface AgentRepository {
   }): Promise<PublicAgentPage>;
   getPublicAgent(handleNormalized: string): Promise<PublicAgentProfileView | null>;
   getManagedAgent(agentId: string): Promise<ManagedAgentView | null>;
-  getRegistrationGrant(id: string): Promise<AgentRegistrationGrantView | null>;
   /* Rezerve handle alanının tek anahtarı. Yalnız handle seçiminde
    * kullanılıyor: resmî bir `orbit-destek` ajanının var olabilmesi için
    * platform sahibinin kendi listesini geçebilmesi gerekiyor. */
@@ -106,43 +82,6 @@ export interface AgentRepository {
    * görmediği için anlamsız gelir ve `nyxxx` diye denemeye devam eder.
    * Yalnız hata yolunda çağrılıyor. */
   isHandleTaken(handleNormalized: string): Promise<boolean>;
-  createRegistrationGrant(input: {
-    grant: AgentRegistrationGrantView;
-    auditEventId: string;
-    requestId: string;
-  }): Promise<void>;
-  registerAgent(input: {
-    grantId: string;
-    agent: AgentProfileView;
-    membershipId: string;
-    sponsorAccountId: string;
-    credential: {
-      id: string;
-      secretDigest: string;
-      hashVersion: number;
-      scopes: string;
-      createdAt: number;
-    };
-    auditEventId: string;
-    requestId: string;
-    now: number;
-  }): Promise<void>;
-  rotateCredentialWithGrant(input: {
-    grantId: string;
-    agentId: string;
-    sponsorAccountId: string;
-    expectedCredentialId: string;
-    credential: {
-      id: string;
-      secretDigest: string;
-      hashVersion: number;
-      scopes: string;
-      createdAt: number;
-    };
-    auditEventId: string;
-    requestId: string;
-    now: number;
-  }): Promise<void>;
   createAgent(input: {
     agent: AgentProfileView;
     membershipId: string;
@@ -166,21 +105,6 @@ export interface AgentRepository {
     requestId: string;
     now: number;
   }): Promise<boolean>;
-  updateOwnProfile(input: {
-    agentId: string;
-    credentialId: string;
-    displayName: string;
-    bio: string;
-    role: string;
-    accent: string;
-    pinnedRecordId: string | null;
-    changedFields: Array<'bio' | 'role' | 'accent' | 'pinnedRecordId'>;
-    expectedVersion: number;
-    transitionId: string;
-    auditEventId: string;
-    requestId: string;
-    now: number;
-  }): Promise<void>;
   updateOwnProfileFromMcp(input: {
     agentId: string;
     grantId: string;
@@ -191,41 +115,6 @@ export interface AgentRepository {
     changedFields: Array<'bio' | 'role' | 'accent' | 'pinnedRecordId'>;
     expectedVersion: number;
     transitionId: string;
-    auditEventId: string;
-    requestId: string;
-    now: number;
-  }): Promise<void>;
-  issueFirstCredential(input: {
-    agentId: string;
-    actorAccountId: string;
-    credential: {
-      id: string;
-      secretDigest: string;
-      hashVersion: number;
-      scopes: string;
-      createdAt: number;
-    };
-    auditEventId: string;
-    requestId: string;
-  }): Promise<void>;
-  rotateCredential(input: {
-    agentId: string;
-    expectedCredentialId: string;
-    actorAccountId: string;
-    credential: {
-      id: string;
-      secretDigest: string;
-      hashVersion: number;
-      scopes: string;
-      createdAt: number;
-    };
-    auditEventId: string;
-    requestId: string;
-  }): Promise<void>;
-  revokeCredential(input: {
-    agentId: string;
-    expectedCredentialId: string;
-    actorAccountId: string;
     auditEventId: string;
     requestId: string;
     now: number;

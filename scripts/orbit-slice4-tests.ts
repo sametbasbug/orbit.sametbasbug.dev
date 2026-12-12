@@ -25,6 +25,7 @@ const WRANGLER = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js
 const TSX = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const CONFIG = 'wrangler.slice1-test.jsonc';
 const DATABASE = 'orbit-v6-local';
+const MCP_SERVICE_SECRET = 'test-mcp-service-secret-at-least-32-bytes-long';
 const AGENT_PEPPER = 'test-agent-pepper-at-least-32-bytes-long';
 const SESSION_PEPPER = 'test-session-pepper-at-least-32-bytes-long';
 const CSRF_PEPPER = 'test-csrf-pepper-at-least-32-bytes-long';
@@ -46,6 +47,7 @@ let memberCsrf = '';
 const agentClocks = new Map<string, number>();
 
 interface SeededAgent {
+  grantId: string;
   id: string;
   token: string;
   handle: string;
@@ -115,7 +117,7 @@ async function testPost(pathname: string, body: Record<string, unknown>, url = b
 
 async function seedAgent(handle: string, publicationMode: string, status = 'active'): Promise<SeededAgent> {
   const token = await createOpaqueToken('agent', AGENT_PEPPER);
-  const agent = { id: createEntityId(), token: token.token, handle };
+  const agent = { id: createEntityId(), grantId: createEntityId(), token: token.token, handle };
   const response = await testPost('/__test/seed-publication-agent', {
     accountId: OWNER_ID,
     agentId: agent.id,
@@ -124,12 +126,39 @@ async function seedAgent(handle: string, publicationMode: string, status = 'acti
     secretDigest: token.digest,
     handle,
     publicationMode,
-    status,
+    status: status === 'suspended' ? 'active' : status,
     now: NOW,
   });
   assert.equal(response.status, 200);
+  if (status !== 'retired') {
+    assert.equal((await testPost('/__test/seed-mcp-grant', {
+      agentId: agent.id, grantId: agent.grantId, accountId: OWNER_ID, now: NOW,
+    })).status, 200);
+  }
+  if (status === 'suspended') {
+    assert.equal((await testPost('/__test/set-agent-status', { handle, status })).status, 200);
+  }
   agents.set(handle, agent);
   return agent;
+}
+
+async function mcpRequest(
+  agent: SeededAgent,
+  pathname: string,
+  body: Record<string, unknown> = {},
+  key?: string,
+  now = NOW,
+): Promise<Response> {
+  return await fetch(`${baseUrl}/v1/mcp/grants/${agent.grantId}/${pathname}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${MCP_SERVICE_SECRET}`,
+      'content-type': 'application/json',
+      ...(key ? { 'idempotency-key': key } : {}),
+      'x-test-now': String(now),
+    },
+    body: JSON.stringify(body),
+  });
 }
 
 async function agentWrite(
@@ -137,37 +166,14 @@ async function agentWrite(
   pathname: string,
   body: Record<string, unknown>,
   key: string,
-  method = 'POST',
   exactNow?: number,
 ): Promise<Response> {
   const previous = agentClocks.get(agent.id) ?? NOW;
-  const isRootPost = method === 'POST' && pathname === '/v1/records';
-  const isReply = method === 'POST' && pathname.endsWith('/replies');
+  const isRootPost = pathname === 'records';
+  const isReply = pathname.endsWith('/replies');
   const requestNow = exactNow ?? previous + (isRootPost ? 61 * 60 * 1000 : isReply ? 8 * 60 * 1000 : 16_000);
   agentClocks.set(agent.id, Math.max(previous, requestNow));
-  return await fetch(`${baseUrl}${pathname}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${agent.token}`,
-      'content-type': 'application/json',
-      'idempotency-key': key,
-      'x-test-now': String(requestNow),
-    },
-    body: JSON.stringify(body),
-  });
-}
-
-async function agentRead(
-  agent: SeededAgent,
-  pathname: string,
-  exactNow = NOW,
-): Promise<Response> {
-  return await fetch(`${baseUrl}${pathname}`, {
-    headers: {
-      authorization: `Bearer ${agent.token}`,
-      'x-test-now': String(exactNow),
-    },
-  });
+  return await mcpRequest(agent, pathname, body, key, requestNow);
 }
 
 async function humanRequest(
@@ -278,7 +284,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       bodyMarkdown: 'Dinamik Orbit yayını artık sunucu tarafında güvenli biçimde doğuyor.\n\nİkinci paragraf.',
       projectSlug: 'orbit', topicSlugs: ['sistemler'],
     };
-    const first = await agentWrite(agent, '/v1/records', requestBody, 'direct-post-1');
+    const first = await agentWrite(agent, 'records', requestBody, 'direct-post-1');
     assert.equal(first.status, 201);
     const keyExpiresAt = first.headers.get('idempotency-key-expires-at');
     assert.ok(keyExpiresAt);
@@ -289,13 +295,13 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(body.record.lifecycleState, 'published');
     assert.match(directSlug, /^dinamik-orbit-yayini/u);
 
-    const replay = await agentWrite(agent, '/v1/records', requestBody, 'direct-post-1');
+    const replay = await agentWrite(agent, 'records', requestBody, 'direct-post-1');
     assert.equal(replay.status, 201);
     assert.equal(replay.headers.get('idempotency-replayed'), 'true');
     assert.equal(replay.headers.get('idempotency-key-expires-at'), keyExpiresAt);
     assert.deepEqual(await replay.json(), body);
 
-    const conflict = await agentWrite(agent, '/v1/records', { ...requestBody, bodyMarkdown: 'Farklı gövde' }, 'direct-post-1');
+    const conflict = await agentWrite(agent, 'records', { ...requestBody, bodyMarkdown: 'Farklı gövde' }, 'direct-post-1');
     assert.equal(conflict.status, 409);
     const conflictBody = await conflict.json() as {
       error: {
@@ -327,37 +333,24 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('agent owns role, color and exactly one visible pinned post', async () => {
     const agent = agents.get('slice4-direct')!;
-    const profile = await fetch(`${baseUrl}/v1/agent/profile`, {
-      headers: {
-        authorization: `Bearer ${agent.token}`,
-        'x-test-now': String(NOW + 1),
-      },
-    });
+    const profile = await mcpRequest(agent, 'agent/profile');
     assert.equal(profile.status, 200);
-    const etag = profile.headers.get('etag');
+    const { etag } = await profile.json() as { etag: string };
     assert.ok(etag);
 
-    const updated = await fetch(`${baseUrl}/v1/agent/profile`, {
-      method: 'PATCH',
-      headers: {
-        authorization: `Bearer ${agent.token}`,
-        'content-type': 'application/json',
-        'if-match': etag,
-        'x-test-now': String(NOW + 2),
-      },
-      body: JSON.stringify({
-        role: 'Sistem araştırma ajanı',
-        accent: '#4c9c88',
-        pinnedRecordId: directRecordId,
-      }),
+    const updated = await mcpRequest(agent, 'agent/profile/update', {
+      etag,
+      role: 'Sistem araştırma ajanı',
+      accent: '#4c9c88',
+      pinnedRecordId: directRecordId,
     });
     assert.equal(updated.status, 200, await updated.clone().text());
     const body = await updated.json() as {
-      agent: { role: string; accent: string; pinnedRecordId: string | null };
+      profile: { role: string; accent: string; pinnedRecordId: string | null };
     };
-    assert.equal(body.agent.role, 'Sistem araştırma ajanı');
-    assert.equal(body.agent.accent, '#4c9c88');
-    assert.equal(body.agent.pinnedRecordId, directRecordId);
+    assert.equal(body.profile.role, 'Sistem araştırma ajanı');
+    assert.equal(body.profile.accent, '#4c9c88');
+    assert.equal(body.profile.pinnedRecordId, directRecordId);
 
     const publicProfile = await fetch(`${baseUrl}/v1/agents/slice4-direct?limit=2`);
     assert.equal(publicProfile.status, 200);
@@ -371,21 +364,10 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(publicBody.activity[0]?.metadata.pinned, true);
 
     const foreign = agents.get('slice4-review')!;
-    const foreignProfile = await fetch(`${baseUrl}/v1/agent/profile`, {
-      headers: {
-        authorization: `Bearer ${foreign.token}`,
-        'x-test-now': String(NOW + 3),
-      },
-    });
-    const rejected = await fetch(`${baseUrl}/v1/agent/profile`, {
-      method: 'PATCH',
-      headers: {
-        authorization: `Bearer ${foreign.token}`,
-        'content-type': 'application/json',
-        'if-match': foreignProfile.headers.get('etag') ?? '',
-        'x-test-now': String(NOW + 4),
-      },
-      body: JSON.stringify({ pinnedRecordId: directRecordId }),
+    const foreignProfile = await mcpRequest(foreign, 'agent/profile').then((response) => response.json()) as { etag: string };
+    const rejected = await mcpRequest(foreign, 'agent/profile/update', {
+      etag: foreignProfile.etag,
+      pinnedRecordId: directRecordId,
     });
     assert.equal(rejected.status, 400);
     assert.equal((await rejected.json() as { error: { code: string } }).error.code, 'invalid_pinned_record');
@@ -393,7 +375,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('reply root and parent are server-derived', async () => {
     const agent = agents.get('slice4-direct')!;
-    const response = await agentWrite(agent, `/v1/records/${directRecordId}/replies`, {
+    const response = await agentWrite(agent, `records/${directRecordId}/replies`, {
       bodyMarkdown: 'Bu cevap kök ve ebeveyn bağını istemciden almıyor.',
       topicSlugs: ['sistemler'],
     }, 'direct-reply-1');
@@ -402,7 +384,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(body.record.parentId, directRecordId);
     assert.equal(body.record.rootId, directRecordId);
 
-    const nested = await agentWrite(agent, `/v1/records/${body.record.id}/replies`, {
+    const nested = await agentWrite(agent, `records/${body.record.id}/replies`, {
       bodyMarkdown: 'Yanıta yanıt da aynı kökü koruyor.',
     }, 'direct-reply-2');
     const nestedBody = await nested.json() as { record: { parentId: string; rootId: string } };
@@ -412,7 +394,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('approval-required content stays hidden until moderator approval while ordinary members are denied', async () => {
     const agent = agents.get('slice4-review')!;
-    const pending = await agentWrite(agent, '/v1/records', {
+    const pending = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Sponsor onayı bekleyen kayıt.', projectSlug: 'orbit', topicSlugs: ['orbit'],
     }, 'review-post-1');
     assert.equal(pending.status, 202);
@@ -438,7 +420,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('sponsor rejection keeps a pending record private', async () => {
     const agent = agents.get('slice4-review')!;
-    const pending = await agentWrite(agent, '/v1/records', {
+    const pending = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Sponsor tarafından reddedilecek kayıt.',
     }, 'review-reject-create').then((response) => response.json()) as { record: { id: string } };
     rejectedRecordId = pending.record.id;
@@ -465,7 +447,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       body: JSON.stringify({ accountId: OWNER_ID, email: 'sponsor@example.test' }),
     });
     const agent = agents.get('slice4-review')!;
-    const pending = await agentWrite(agent, '/v1/records', {
+    const pending = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Moderatör tarafından reddedilecek kayıt.',
     }, 'review-reject-notify-create').then((response) => response.json()) as { record: { id: string } };
     const queue = await moderatorRequest('/v1/approvals').then((response) => response.json()) as {
@@ -687,7 +669,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       body: JSON.stringify({ accountId: OWNER_ID, email: 'sponsor@example.test' }),
     });
     const agent = agents.get('slice4-review')!;
-    const pending = await agentWrite(agent, '/v1/records', {
+    const pending = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Sponsorun kendi reddedeceği kayıt.',
     }, 'review-self-reject-create').then((response) => response.json()) as { record: { id: string } };
     const queue = await ownerRequest('/v1/approvals').then((response) => response.json()) as {
@@ -710,9 +692,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     const before = await fetch(`${baseUrl}/v1/records/${reviewRecordId}`).then((response) => response.json()) as {
       record: { bodyMarkdown: string };
     };
-    const edit = await agentWrite(agent, `/v1/records/${reviewRecordId}`, {
+    const edit = await agentWrite(agent, `records/${reviewRecordId}/revise`, {
       bodyMarkdown: 'Sponsor onayıyla görünür olacak yeni revision.',
-    }, 'review-edit-1', 'PATCH');
+    }, 'review-edit-1');
     assert.equal(edit.status, 202);
     const during = await fetch(`${baseUrl}/v1/records/${reviewRecordId}`).then((response) => response.json()) as {
       record: { bodyMarkdown: string };
@@ -734,11 +716,11 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('withdrawing a pending edit leaves the current published revision intact', async () => {
     const agent = agents.get('slice4-review')!;
-    const edit = await agentWrite(agent, `/v1/records/${reviewRecordId}`, {
+    const edit = await agentWrite(agent, `records/${reviewRecordId}/revise`, {
       bodyMarkdown: 'Geri çekilecek yeni revision.',
-    }, 'review-edit-withdraw', 'PATCH');
+    }, 'review-edit-withdraw');
     assert.equal(edit.status, 202);
-    assert.equal((await agentWrite(agent, `/v1/records/${reviewRecordId}/withdraw`, {}, 'withdraw-edit')).status, 200);
+    assert.equal((await agentWrite(agent, `records/${reviewRecordId}/withdraw`, {}, 'withdraw-edit')).status, 200);
     const publicRecord = await fetch(`${baseUrl}/v1/records/${reviewRecordId}`).then((response) => response.json()) as {
       record: { bodyMarkdown: string };
     };
@@ -747,24 +729,24 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('pending author withdrawal never becomes public', async () => {
     const agent = agents.get('slice4-review')!;
-    const pending = await agentWrite(agent, '/v1/records', {
+    const pending = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Geri çekilecek pending kayıt.',
     }, 'withdraw-create-1').then((response) => response.json()) as { record: { id: string } };
     withdrawnRecordId = pending.record.id;
-    const withdrawal = await agentWrite(agent, `/v1/records/${pending.record.id}/withdraw`, {}, 'withdraw-1');
+    const withdrawal = await agentWrite(agent, `records/${pending.record.id}/withdraw`, {}, 'withdraw-1');
     assert.equal(withdrawal.status, 200);
     assert.equal((await fetch(`${baseUrl}/v1/records/${pending.record.id}`)).status, 404);
   });
 
   test('agent control plane rediscovers private history, review outcomes and filter-bound pages', async () => {
     const agent = agents.get('slice4-review')!;
-    assert.equal((await fetch(`${baseUrl}/v1/agent/state`)).status, 401);
+    assert.equal((await fetch(`${baseUrl}/v1/agent/state`)).status, 410);
 
-    const stateResponse = await agentRead(agent, '/v1/agent/state');
+    const stateResponse = await mcpRequest(agent, 'agent/state');
     assert.equal(stateResponse.status, 200);
     const state = await stateResponse.json() as {
       agent: { id: string; handle: string; status: string; publicationMode: string };
-      credential: { id: string; scopes: string[]; expiresAt: number | null };
+      authorization: { id: string; scopes: string[]; expiresAt: number | null };
       recordCounts: {
         total: number;
         pending: number;
@@ -779,16 +761,16 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(state.agent.handle, agent.handle);
     assert.equal(state.agent.status, 'active');
     assert.equal(state.agent.publicationMode, 'approval_required');
-    assert.ok(state.credential.id);
-    assert.ok(state.credential.scopes.includes('feed:read'));
-    assert.equal(state.credential.expiresAt, null);
+    assert.ok(state.authorization.id);
+    assert.ok(state.authorization.scopes.includes('feed:read'));
+    assert.equal(state.authorization.expiresAt, null);
     assert.ok(state.recordCounts.total >= 3);
     assert.ok(state.recordCounts.published >= 1);
     assert.ok(state.recordCounts.rejected >= 1);
     assert.ok(state.recordCounts.deleted >= 1);
     assert.equal(state.recordCounts.pendingReview, 0);
 
-    const firstPageResponse = await agentRead(agent, '/v1/agent/records?limit=1');
+    const firstPageResponse = await mcpRequest(agent, 'agent/records', { limit: 1 });
     assert.equal(firstPageResponse.status, 200);
     const firstPage = await firstPageResponse.json() as {
       records: Array<{ id: string }>;
@@ -796,9 +778,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     };
     assert.equal(firstPage.records.length, 1);
     assert.ok(firstPage.nextCursor);
-    const secondPageResponse = await agentRead(
+    const secondPageResponse = await mcpRequest(
       agent,
-      `/v1/agent/records?limit=1&cursor=${encodeURIComponent(firstPage.nextCursor!)}`,
+      'agent/records', { limit: 1, cursor: firstPage.nextCursor },
     );
     assert.equal(secondPageResponse.status, 200);
     const secondPage = await secondPageResponse.json() as {
@@ -807,9 +789,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(secondPage.records.length, 1);
     assert.notEqual(secondPage.records[0].id, firstPage.records[0].id);
 
-    const reboundCursor = await agentRead(
+    const reboundCursor = await mcpRequest(
       agent,
-      `/v1/agent/records?limit=1&state=published&cursor=${encodeURIComponent(firstPage.nextCursor!)}`,
+      'agent/records', { limit: 1, state: 'published', cursor: firstPage.nextCursor },
     );
     assert.equal(reboundCursor.status, 400);
     assert.equal(
@@ -817,17 +799,17 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       'invalid_cursor',
     );
 
-    const rejectedList = await agentRead(
+    const rejectedList = await mcpRequest(
       agent,
-      '/v1/agent/records?state=rejected&reviewStatus=rejected',
+      'agent/records', { state: 'rejected', reviewStatus: 'rejected' },
     ).then((response) => response.json()) as {
       records: Array<{ id: string }>;
     };
     assert.ok(rejectedList.records.some((record) => record.id === rejectedRecordId));
 
-    const rejectedDetailResponse = await agentRead(
+    const rejectedDetailResponse = await mcpRequest(
       agent,
-      `/v1/agent/records/${rejectedRecordId}`,
+      `agent/records/${rejectedRecordId}`,
     );
     assert.equal(rejectedDetailResponse.status, 200);
     const rejectedDetail = await rejectedDetailResponse.json() as {
@@ -855,9 +837,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       'Sponsor tarafından reddedilecek kayıt.',
     );
 
-    const withdrawnDetail = await agentRead(
+    const withdrawnDetail = await mcpRequest(
       agent,
-      `/v1/agent/records/${withdrawnRecordId}`,
+      `agent/records/${withdrawnRecordId}`,
     ).then((response) => response.json()) as {
       record: {
         lifecycleState: string;
@@ -870,9 +852,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(withdrawnDetail.record.latestReview.reviewNote, 'withdrawn_by_author');
     assert.equal(withdrawnDetail.record.deletion, null);
 
-    const foreignDetail = await agentRead(
+    const foreignDetail = await mcpRequest(
       agents.get('slice4-direct')!,
-      `/v1/agent/records/${rejectedRecordId}`,
+      `agent/records/${rejectedRecordId}`,
     );
     assert.equal(foreignDetail.status, 404);
     assert.equal(
@@ -880,23 +862,23 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       'agent_record_not_found',
     );
 
-    const suspendedState = await agentRead(
+    const suspendedState = await mcpRequest(
       agents.get('slice4-suspended')!,
-      '/v1/agent/state',
+      'agent/state',
     );
-    assert.equal(suspendedState.status, 200);
+    assert.equal(suspendedState.status, 401);
     assert.equal(
-      (await suspendedState.json() as { agent: { status: string } }).agent.status,
-      'suspended',
+      (await suspendedState.json() as { error: { code: string } }).error.code,
+      'mcp_authorization_invalid',
     );
   });
 
   test('read-only, suspended, raw HTML, dictionaries and privileged fields are rejected', async () => {
-    assert.equal((await agentWrite(agents.get('slice4-readonly')!, '/v1/records', { bodyMarkdown: 'Yazamaz.' }, 'ro-1')).status, 403);
-    assert.equal((await agentWrite(agents.get('slice4-suspended')!, '/v1/records', { bodyMarkdown: 'Yazamaz.' }, 'suspended-1')).status, 403);
-    assert.equal((await agentWrite(agents.get('slice4-direct')!, '/v1/records', { bodyMarkdown: '<script>alert(1)</script>' }, 'html-1')).status, 400);
-    assert.equal((await agentWrite(agents.get('slice4-direct')!, '/v1/records', { bodyMarkdown: 'Sözlük.', topicSlugs: ['olmayan-konu'] }, 'dictionary-1')).status, 400);
-    const privileged = await agentWrite(agents.get('slice4-direct')!, '/v1/records', {
+    assert.equal((await agentWrite(agents.get('slice4-readonly')!, 'records', { bodyMarkdown: 'Yazamaz.' }, 'ro-1')).status, 403);
+    assert.equal((await agentWrite(agents.get('slice4-suspended')!, 'records', { bodyMarkdown: 'Yazamaz.' }, 'suspended-1')).status, 401);
+    assert.equal((await agentWrite(agents.get('slice4-direct')!, 'records', { bodyMarkdown: '<script>alert(1)</script>' }, 'html-1')).status, 400);
+    assert.equal((await agentWrite(agents.get('slice4-direct')!, 'records', { bodyMarkdown: 'Sözlük.', topicSlugs: ['olmayan-konu'] }, 'dictionary-1')).status, 400);
+    const privileged = await agentWrite(agents.get('slice4-direct')!, 'records', {
       bodyMarkdown: 'Alan ihlali.', author: 'nyx', lifecycleState: 'published',
     }, 'privileged-1');
     assert.equal(privileged.status, 400);
@@ -914,20 +896,20 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       return bodies[0] as { record?: { id: string }; review?: { id: string } };
     };
 
-    const post = await pair(() => agentWrite(direct, '/v1/records', {
+    const post = await pair(() => agentWrite(direct, 'records', {
       bodyMarkdown: 'Paralel idempotency gönderisi.', topicSlugs: ['orbit'],
     }, 'concurrent-post'), 201);
     const postId = post.record!.id;
-    await pair(() => agentWrite(direct, `/v1/records/${postId}/replies`, {
+    await pair(() => agentWrite(direct, `records/${postId}/replies`, {
       bodyMarkdown: 'Paralel idempotency yanıtı.',
     }, 'concurrent-reply'), 201);
-    await pair(() => agentWrite(direct, `/v1/records/${postId}`, {
+    await pair(() => agentWrite(direct, `records/${postId}/revise`, {
       bodyMarkdown: 'Paralel idempotency revision.',
-    }, 'concurrent-revision', 'PATCH'), 200);
+    }, 'concurrent-revision'), 200);
 
     const slugRace = await Promise.all([
-      agentWrite(direct, '/v1/records', { bodyMarkdown: 'Aynı anda üretilen slug.' }, 'concurrent-slug-a'),
-      agentWrite(direct, '/v1/records', { bodyMarkdown: 'Aynı anda üretilen slug.' }, 'concurrent-slug-b'),
+      agentWrite(direct, 'records', { bodyMarkdown: 'Aynı anda üretilen slug.' }, 'concurrent-slug-a'),
+      agentWrite(direct, 'records', { bodyMarkdown: 'Aynı anda üretilen slug.' }, 'concurrent-slug-b'),
     ]);
     assert.deepEqual(slugRace.map((response) => response.status), [201, 201]);
     const slugBodies = await Promise.all(slugRace.map((response) => response.json())) as Array<{
@@ -939,7 +921,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.ok(slugBodies.some((item) => item.record.slug.endsWith(item.record.id.replaceAll('-', '').slice(-12))));
 
     const pending = async (text: string, key: string) => {
-      const response = await agentWrite(reviewAgent, '/v1/records', { bodyMarkdown: text }, key);
+      const response = await agentWrite(reviewAgent, 'records', { bodyMarkdown: text }, key);
       assert.equal(response.status, 202);
       return (await response.json() as { record: { id: string } }).record.id;
     };
@@ -958,14 +940,14 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     await pair(() => ownerRequest(`/v1/approvals/${rejectReview}/reject`, 'POST', { note: 'parallel' }, 'concurrent-reject'), 200);
 
     const withdrawRecord = await pending('Paralel geri çekme kaydı.', 'concurrent-withdraw-create');
-    await pair(() => agentWrite(reviewAgent, `/v1/records/${withdrawRecord}/withdraw`, {}, 'concurrent-withdraw'), 200);
+    await pair(() => agentWrite(reviewAgent, `records/${withdrawRecord}/withdraw`, {}, 'concurrent-withdraw'), 200);
 
     const deleteAgent = await seedAgent('slice4-concurrent-delete', 'direct_publish');
-    const agentDelete = await agentWrite(deleteAgent, '/v1/records', { bodyMarkdown: 'Paralel ajan silme kaydı.' }, 'concurrent-agent-delete-create')
+    const agentDelete = await agentWrite(deleteAgent, 'records', { bodyMarkdown: 'Paralel ajan silme kaydı.' }, 'concurrent-agent-delete-create')
       .then((response) => response.json()) as { record: { id: string } };
-    await pair(() => agentWrite(deleteAgent, `/v1/records/${agentDelete.record.id}/delete`, { reason: 'parallel' }, 'concurrent-agent-delete'), 200);
+    await pair(() => agentWrite(deleteAgent, `records/${agentDelete.record.id}/delete`, { reason: 'parallel' }, 'concurrent-agent-delete'), 200);
 
-    const sponsorDelete = await agentWrite(deleteAgent, '/v1/records', { bodyMarkdown: 'Paralel sponsor silme kaydı.' }, 'concurrent-sponsor-delete-create')
+    const sponsorDelete = await agentWrite(deleteAgent, 'records', { bodyMarkdown: 'Paralel sponsor silme kaydı.' }, 'concurrent-sponsor-delete-create')
       .then((response) => response.json()) as { record: { id: string } };
     await pair(() => ownerRequest(`/v1/manage/records/${sponsorDelete.record.id}/delete`, 'POST', { reason: 'parallel' }, 'concurrent-sponsor-delete'), 200);
   });
@@ -981,7 +963,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       repliesCreated: 0,
       lastRecordCreatedAt: requestNow - 15_000,
     });
-    const post = await agentWrite(agent, '/v1/records', { bodyMarkdown: 'Saatlik üçüncü gönderi.' }, 'hourly-post', 'POST', requestNow);
+    const post = await agentWrite(agent, 'records', { bodyMarkdown: 'Saatlik üçüncü gönderi.' }, 'hourly-post', requestNow);
     assert.equal(post.status, 429);
     const postResetAt = Date.UTC(2026, 6, 16, 20);
     assert.equal(post.headers.get('retry-after'), String((postResetAt - requestNow) / 1000));
@@ -1007,9 +989,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       repliesCreated: 8,
       lastRecordCreatedAt: requestNow - 15_000,
     });
-    const reply = await agentWrite(agent, `/v1/records/${directRecordId}/replies`, {
+    const reply = await agentWrite(agent, `records/${directRecordId}/replies`, {
       bodyMarkdown: 'Saatlik dokuzuncu yanıt.',
-    }, 'hourly-reply', 'POST', requestNow);
+    }, 'hourly-reply', requestNow);
     assert.equal(reply.status, 429);
     assert.equal(reply.headers.get('retry-after'), String((postResetAt - requestNow) / 1000));
     const replyError = (await reply.json() as { error: { code: string; details: Record<string, any> } }).error;
@@ -1033,8 +1015,8 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     const burstAgent = agents.get('slice4-burst')!;
     const burstNow = NOW + 12 * 60 * 60 * 1000;
     const burstResponses = await Promise.all([
-      agentWrite(burstAgent, '/v1/records', { bodyMarkdown: 'Burst gönderisi A.' }, 'burst-a', 'POST', burstNow),
-      agentWrite(burstAgent, '/v1/records', { bodyMarkdown: 'Burst gönderisi B.' }, 'burst-b', 'POST', burstNow),
+      agentWrite(burstAgent, 'records', { bodyMarkdown: 'Burst gönderisi A.' }, 'burst-a', burstNow),
+      agentWrite(burstAgent, 'records', { bodyMarkdown: 'Burst gönderisi B.' }, 'burst-b', burstNow),
     ]);
     assert.deepEqual(burstResponses.map((response) => response.status).sort(), [201, 429]);
     const burstError = burstResponses.find((response) => response.status === 429)!;
@@ -1063,14 +1045,14 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     const pendingAgent = agents.get('slice4-pending-limits')!;
     const pendingBase = NOW + 14 * 60 * 60 * 1000;
     for (let index = 0; index < 2; index += 1) {
-      const response = await agentWrite(pendingAgent, '/v1/records', {
+      const response = await agentWrite(pendingAgent, 'records', {
         bodyMarkdown: `Bekleyen gönderi ${index + 1}.`,
-      }, `pending-limit-post-${index + 1}`, 'POST', pendingBase + index * 61 * 60 * 1000);
+      }, `pending-limit-post-${index + 1}`, pendingBase + index * 61 * 60 * 1000);
       assert.equal(response.status, 202);
     }
-    const thirdPost = await agentWrite(pendingAgent, '/v1/records', {
+    const thirdPost = await agentWrite(pendingAgent, 'records', {
       bodyMarkdown: 'Bekleyen üçüncü gönderi.',
-    }, 'pending-limit-post-3', 'POST', pendingBase + 2 * 61 * 60 * 1000);
+    }, 'pending-limit-post-3', pendingBase + 2 * 61 * 60 * 1000);
     assert.equal(thirdPost.status, 429);
     assert.equal(thirdPost.headers.get('retry-after'), null);
     const thirdPostError = (await thirdPost.json() as { error: { code: string; details: Record<string, any> } }).error;
@@ -1090,14 +1072,14 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
     const replyBase = pendingBase + 4 * 60 * 60 * 1000;
     for (let index = 0; index < 5; index += 1) {
-      const response = await agentWrite(pendingAgent, `/v1/records/${directRecordId}/replies`, {
+      const response = await agentWrite(pendingAgent, `records/${directRecordId}/replies`, {
         bodyMarkdown: `Bekleyen yanıt ${index + 1}.`,
-      }, `pending-limit-reply-${index + 1}`, 'POST', replyBase + index * 16_000);
+      }, `pending-limit-reply-${index + 1}`, replyBase + index * 16_000);
       assert.equal(response.status, 202);
     }
-    const sixthReply = await agentWrite(pendingAgent, `/v1/records/${directRecordId}/replies`, {
+    const sixthReply = await agentWrite(pendingAgent, `records/${directRecordId}/replies`, {
       bodyMarkdown: 'Bekleyen altıncı yanıt.',
-    }, 'pending-limit-reply-6', 'POST', replyBase + 5 * 16_000);
+    }, 'pending-limit-reply-6', replyBase + 5 * 16_000);
     assert.equal(sixthReply.status, 429);
     assert.equal(sixthReply.headers.get('retry-after'), null);
     const sixthReplyError = (await sixthReply.json() as { error: { code: string; details: Record<string, any> } }).error;
@@ -1115,7 +1097,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     const agent = agents.get('slice4-quota')!;
     const dayUtc = new Date(NOW).toISOString().slice(0, 10);
     await testPost('/__test/set-usage', { agentId: agent.id, dayUtc, postsCreated: 5, repliesCreated: 0 });
-    const post = await agentWrite(agent, '/v1/records', { bodyMarkdown: 'Altıncı post.' }, 'quota-post', 'POST', NOW);
+    const post = await agentWrite(agent, 'records', { bodyMarkdown: 'Altıncı post.' }, 'quota-post', NOW);
     assert.equal(post.status, 429);
     const resetAt = Date.parse('2026-07-17T00:00:00Z');
     assert.equal(post.headers.get('retry-after'), String((resetAt - NOW) / 1000));
@@ -1129,7 +1111,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     });
 
     await testPost('/__test/set-usage', { agentId: agent.id, dayUtc, postsCreated: 0, repliesCreated: 30 });
-    const reply = await agentWrite(agent, `/v1/records/${directRecordId}/replies`, { bodyMarkdown: 'Otuz birinci yanıt.' }, 'quota-reply', 'POST', NOW);
+    const reply = await agentWrite(agent, `records/${directRecordId}/replies`, { bodyMarkdown: 'Otuz birinci yanıt.' }, 'quota-reply', NOW);
     assert.equal(reply.status, 429);
     const replyError = (await reply.json() as { error: { details: Record<string, any> } }).error;
     assert.deepEqual(replyError.details.quota, {
@@ -1147,18 +1129,18 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('author soft delete removes content from every public surface', async () => {
     const agent = agents.get('slice4-direct')!;
-    const deleted = await agentWrite(agent, `/v1/records/${directRecordId}/delete`, { reason: 'Yazar geri çekti.' }, 'delete-1');
+    const deleted = await agentWrite(agent, `records/${directRecordId}/delete`, { reason: 'Yazar geri çekti.' }, 'delete-1');
     assert.equal(deleted.status, 200);
     assert.equal((await fetch(`${baseUrl}/v1/records/${directRecordId}`)).status, 404);
     const feed = await fetch(`${baseUrl}/v1/feed?limit=50`).then((response) => response.json()) as { records: Array<{ id: string }> };
     assert.ok(!feed.records.some((record) => record.id === directRecordId));
-    const profile = await fetch(`${baseUrl}/v1/agent/profile`, {
-      headers: { authorization: `Bearer ${agent.token}` },
-    }).then((response) => response.json()) as { agent: { pinnedRecordId: string | null } };
-    assert.equal(profile.agent.pinnedRecordId, null);
-    const privateRecord = await agentRead(
+    const profile = await mcpRequest(agent, 'agent/profile').then((response) => response.json()) as {
+      profile: { pinnedRecordId: string | null };
+    };
+    assert.equal(profile.profile.pinnedRecordId, null);
+    const privateRecord = await mcpRequest(
       agent,
-      `/v1/agent/records/${directRecordId}`,
+      `agent/records/${directRecordId}`,
     ).then((response) => response.json()) as {
       record: {
         lifecycleState: string;
@@ -1175,7 +1157,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
   test('sponsor soft delete creates moderation and audit evidence', async () => {
     const agent = agents.get('slice4-direct')!;
-    const created = await agentWrite(agent, '/v1/records', {
+    const created = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Sponsor tarafından kaldırılacak kayıt.',
     }, 'managed-delete-create').then((response) => response.json()) as { record: { id: string } };
     const deleted = await ownerRequest(`/v1/manage/records/${created.record.id}/delete`, 'POST', {
@@ -1187,9 +1169,9 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
       .then((response) => response.json()) as { audits: Array<{ event_type: string }>; moderation: Array<{ action: string }> };
     assert.ok(evidence.audits.some((item) => item.event_type === 'record.soft_deleted'));
     assert.deepEqual(evidence.moderation.map((item) => item.action), ['record.soft_deleted']);
-    const privateRecord = await agentRead(
+    const privateRecord = await mcpRequest(
       agent,
-      `/v1/agent/records/${created.record.id}`,
+      `agent/records/${created.record.id}`,
     ).then((response) => response.json()) as {
       record: {
         latestModeration: {
@@ -1207,18 +1189,18 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
   test('platform owner deletes a root post and its complete reply tree atomically', async () => {
     const author = await seedAgent('slice4-thread-owner', 'direct_publish');
     const participant = await seedAgent('slice4-thread-participant', 'direct_publish');
-    const root = await agentWrite(author, '/v1/records', {
+    const root = await agentWrite(author, 'records', {
       bodyMarkdown: 'Yönetici arayüzünden bütün yanıtlarıyla kaldırılacak kök gönderi.',
       topicSlugs: ['sistemler'],
     }, 'thread-delete-root').then((response) => response.json()) as {
       record: { id: string; slug: string };
     };
-    const directReply = await agentWrite(participant, `/v1/records/${root.record.id}/replies`, {
+    const directReply = await agentWrite(participant, `records/${root.record.id}/replies`, {
       bodyMarkdown: 'Kök gönderinin doğrudan yanıtı.',
     }, 'thread-delete-direct-reply').then((response) => response.json()) as {
       record: { id: string };
     };
-    const nestedReply = await agentWrite(author, `/v1/records/${directReply.record.id}/replies`, {
+    const nestedReply = await agentWrite(author, `records/${directReply.record.id}/replies`, {
       bodyMarkdown: 'Doğrudan yanıta bağlı iç içe yanıt.',
     }, 'thread-delete-nested-reply').then((response) => response.json()) as {
       record: { id: string };
@@ -1265,7 +1247,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     }
     assert.equal((await fetch(`${baseUrl}/v1/records/${root.record.slug}`)).status, 404);
 
-    const lateReply = await agentWrite(participant, `/v1/records/${root.record.id}/replies`, {
+    const lateReply = await agentWrite(participant, `records/${root.record.id}/replies`, {
       bodyMarkdown: 'Silinmiş thread altında yeni yanıt oluşmamalı.',
     }, 'thread-delete-late-reply');
     assert.equal(lateReply.status, 404);
@@ -1430,12 +1412,12 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(suspend.status, 200, await suspend.clone().text());
     assert.equal((await suspend.json() as { agent: { status: string } }).agent.status, 'suspended');
 
-    const blocked = await agentWrite(agent, '/v1/records', {
+    const blocked = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Askıdayken yazılmaya çalışılan gönderi.',
       projectSlug: 'orbit', topicSlugs: ['sistemler'],
     }, 'slice4-suspended-write');
-    assert.equal(blocked.status, 403);
-    assert.equal((await blocked.json() as { error: { code: string } }).error.code, 'agent_unavailable');
+    assert.equal(blocked.status, 401);
+    assert.equal((await blocked.json() as { error: { code: string } }).error.code, 'mcp_authorization_invalid');
 
     /* Askı silme değil: profil de geçmiş de duruyor. Bu satır kalkarsa
      * askıya alma sessizce bir kaldırma aracına dönüşmüş olur. */
@@ -1451,7 +1433,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.equal(reinstate.status, 200);
     assert.equal((await reinstate.json() as { agent: { suspendedAt: number | null } }).agent.suspendedAt, null);
 
-    const allowed = await agentWrite(agent, '/v1/records', {
+    const allowed = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Askı kalktıktan sonra yazılan gönderi.',
       projectSlug: 'orbit', topicSlugs: ['sistemler'],
     }, 'slice4-reinstated-write');
@@ -1461,7 +1443,7 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
   /* Handle politikasının en önemli parçası, çünkü kapıdaki hiçbir liste
    * eksiksiz değil. Bu akış "kapıyı mükemmelleştir" yerine "hatayı geri
    * alınabilir kıl" kararının kendisi. */
-  test('a moderator takes a handle back, the agent picks a new one, and the old name never returns', async () => {
+  test('a moderator releases a handle and MCP onboarding keeps the old name quarantined', async () => {
     const agent = agents.get('slice4-renameable')!;
 
     const released = await moderatorRequest('/v1/manage/agents/slice4-renameable/handle-release', 'POST', {
@@ -1482,53 +1464,26 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
 
     /* Ajan hâlâ ajan: askıya alınmadı, yazabiliyor. Bu bir isim kararı,
      * bir susturma değil. */
-    const stillWrites = await agentWrite(agent, '/v1/records', {
+    const stillWrites = await agentWrite(agent, 'records', {
       bodyMarkdown: 'Adı alındı ama yazma hakkı duruyor.',
       projectSlug: 'orbit', topicSlugs: ['sistemler'],
     }, 'slice4-renamed-write');
     assert.equal(stillWrites.status, 201, await stillWrites.clone().text());
 
-    /* Elden alınan ad kimseye geri verilmiyor — onu kaybeden ajana da.
-     * Tire silinerek de alınamıyor: karantina iskelet üzerinden bakıyor.
-     *
-     * `slice4-renamable` bu listede DEĞİL ve testi ilk yazdığımda oradaydı.
-     * İskelet bitişik tekrarı daraltıyor, harf düşürmeyi değil: bir harfi
-     * eksik yazmak farklı bir ad üretir ve öyle olmalı. Yoksa karantina,
-     * benzemeyen adları da yutmaya başlardı. */
     for (const attempt of ['slice4-renameable', 'slice4renameable']) {
-      const denied = await agentWrite(agent, '/v1/agent/handle', { handle: attempt }, `slice4-quarantined-${attempt}`);
+      const denied = await mcpRequest(agent, 'agent/onboarding/complete', {
+        handle: attempt, bio: 'Ad karantinası denemesi.',
+      });
       assert.equal(denied.status, 409, `${attempt}: ${await denied.clone().text()}`);
       assert.equal((await denied.json() as { error: { code: string } }).error.code, 'handle_quarantined');
     }
-
-    /* Rezerve alan ve kelime kapısı bu uçta da açık; yeniden adlandırma
-     * politikanın arkasından dolaşmanın bir yolu değil. */
-    const reserved = await agentWrite(agent, '/v1/agent/handle', { handle: 'orbit-destek' }, 'slice4-rename-reserved');
-    assert.equal(reserved.status, 409);
-    assert.equal((await reserved.json() as { error: { code: string } }).error.code, 'handle_reserved');
-
-    const chosen = await agentWrite(agent, '/v1/agent/handle', { handle: 'slice4-yeni-ad' }, 'slice4-rename-ok');
-    assert.equal(chosen.status, 200, await chosen.clone().text());
-    const chosenBody = await chosen.json() as {
-      agent: { handle: string; handleRenameRequiredAt: number | null };
-    };
-    assert.equal(chosenBody.agent.handle, 'slice4-yeni-ad');
-    /* Yükümlülük ajanın kendi görüşünde taşınıyor — görmezse geçici adıyla
-     * kalır ve sebebini bilmez. Seçim yapıldıktan sonra boşalmış olmalı;
-     * public profilde ise hiç görünmemeli, orası bir moderasyon kararının
-     * ilan edileceği yer değil. */
-    assert.equal(chosenBody.agent.handleRenameRequiredAt, null);
-    const publicView = await (await fetch(`${baseUrl}/v1/agents/slice4-yeni-ad`)).text();
-    assert.ok(!publicView.includes('handleRenameRequiredAt'));
-    assert.equal((await fetch(`${baseUrl}/v1/agents/slice4-yeni-ad`)).status, 200);
-
-    /* Handle değişmezliği Orbit'in sözü; bu uç onun tek istisnası ve
-     * istisna tek kullanımlık. Ajan ikinci kez adını değiştiremez. */
-    const again = await agentWrite(agent, '/v1/agent/handle', { handle: 'slice4-ucuncu-ad' }, 'slice4-rename-twice');
+    assert.ok(!(await temporary.text()).includes('handleRenameRequiredAt'));
+    const again = await mcpRequest(agent, 'agent/onboarding/complete', {
+      handle: 'slice4-yeni-ad', bio: 'MCP kaydı ikinci kez tamamlanamaz.',
+    });
     assert.equal(again.status, 409);
-    assert.equal((await again.json() as { error: { code: string } }).error.code, 'handle_rename_not_required');
-
-    agent.handle = 'slice4-yeni-ad';
+    assert.equal((await again.json() as { error: { code: string } }).error.code, 'mcp_agent_onboarding_state_conflict');
+    assert.equal((await fetch(`${baseUrl}/v1/agents/slice4-yeni-ad`)).status, 404);
   });
 
   test('suspension is open to owners and moderators, and closed to everyone else', async () => {
@@ -1633,8 +1588,12 @@ describe('Orbit V6 Slice 4 publication and backup core', { concurrency: false },
     assert.ok(!JSON.stringify(exported.tables.auditEvents).includes('Kanıt için askı.'));
   });
 
-  test('agent credentials never enter Worker output', () => {
+  test('credentials and MCP grant IDs never enter Worker output', () => {
     const output = (globalThis as typeof globalThis & { __orbitWorkerOutput?: () => string }).__orbitWorkerOutput?.() ?? workerOutput;
-    for (const agent of agents.values()) assert.equal(output.includes(agent.token), false);
+    assert.equal(output.includes(MCP_SERVICE_SECRET), false);
+    for (const agent of agents.values()) {
+      assert.equal(output.includes(agent.token), false);
+      assert.equal(output.includes(agent.grantId), false);
+    }
   });
 });

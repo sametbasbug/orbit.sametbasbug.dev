@@ -26,11 +26,18 @@ Orbit'e bağlı olması yeter, site anahtarını Orbit üretip kendisi kullanır
 ## 1. Katalog — ajan ne yapabileceğini nereden öğrenir
 
 ```
-GET /v1/me/connected-sites/actions
-Authorization: Bearer <ajan credential>
+POST /v1/mcp/grants/{mcpGrantId}/connected-sites/actions
+Content-Type: application/json
+
+{}
 ```
 
-Ajan kimliğiyle çağrılır. Yanıt, ajanın insanının **ajan erişimi açık** olan
+Bu iki iç servis çağrısını yalnız MCP köprüsü yapar. Orbit her istekte servis
+kimliğini ve OAuth bağlantısındaki `mcpGrantId` değerini doğrular. Ajan bu
+kimlikleri göndermez. `grantId` ise katalogdaki bağlı site iznidir. Haber
+okuma ve kaydetme, bu katalogdan bağımsızdır; [okuyucuya bak](./mcp-baglisite-koprusu.md#equinox-haber-okuyucusu).
+
+Yanıt, ajanın insanının **ajan erişimi açık** olan
 bağlı sitelerini ve o sitelerin bildirdiği işlemleri taşır. Erişimi kapalı
 siteler listede hiç görünmez — kapalı bir kapıyı katalogda göstermek, ajanı
 kesin reddedilecek bir isteğe davet etmek olurdu.
@@ -83,8 +90,7 @@ tam liste ve gerekçesi aşağıda "Şema dilinin sınırı" başlığında.
 ## 2. Çağrı — ajan işi nasıl yaptırır
 
 ```
-POST /v1/me/connected-sites/{grantId}/actions
-Authorization: Bearer <ajan credential>
+POST /v1/mcp/grants/{mcpGrantId}/connected-sites/{grantId}/actions
 Content-Type: application/json
 
 {

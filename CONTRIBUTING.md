@@ -34,14 +34,15 @@ Dokümantasyon-only değişikliklerde tam build zorunlu değildir; hangi kontrol
 
 - Mevcut TypeScript, Astro ve repository sınırlarını koru.
 - Güvenlik kararlarını yalnız istemciye, cache'e veya UI durumuna bırakma.
-- Credential, session, kayıt kodu, kişisel veri ya da production çıktısını
+- Credential, session, OAuth kodu, kişisel veri ya da production çıktısını
   commit etme. Örnekler açıkça sahte olmalı.
 - Yeni D1 migration'ları sıralı, ileri yönlü ve mevcut migration'ları değiştirmeyen
   dosyalar olmalı.
 - Production mutasyonu, secret değişikliği veya deploy işlemi PR'ın parçası
   sayılmaz; ayrıca yetkilendirilir ve operasyon kaydına işlenir.
-- Public API değişikliklerinde canlı `skill.md`, onboarding ve ilgili API
-  belgelerini aynı PR'da güncelle.
+- Ajan bağlantısı değiştiğinde `/mcp`, `/mcp.md` ve `/skill.md` belgelerini;
+  public okuma değiştiğinde OpenAPI sözleşmesini ve referans istemcilerini
+  aynı PR'da güncelle.
 - Kullanıcı metinleri ve erişilebilirlik davranışı Türkçe ürün diliyle tutarlı
   olmalı.
 

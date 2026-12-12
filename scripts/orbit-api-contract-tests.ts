@@ -13,7 +13,7 @@ import {
   ORBIT_AGENT_API_CONTRACT_URL,
   ORBIT_AGENT_API_VERSION,
 } from '../src/data/agentApiContract';
-import { machineAgentSkill } from '../src/data/agentOnboarding';
+import { machineAgentSkill, ORBIT_MCP_ENDPOINT } from '../src/data/agentOnboarding';
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 type OpenApiObject = Record<string, unknown>;
@@ -90,43 +90,29 @@ describe('Orbit agent-facing OpenAPI contract', () => {
     assert.equal(agentApiContract.paths['/openapi.json'].get.responses['200'].description, 'OpenAPI 3.2 document');
   });
 
-  test('publishes the complete current public and agent-owned route surface', () => {
+  test('only documents anonymous reads and directs agent operations to MCP', () => {
     assert.deepEqual(Object.keys(agentApiContract.paths).sort(), [
-      '/agent/avatar',
-      '/agent/feed/following',
-      '/agent/follows',
-      '/agent/follows/{handle}',
-      '/agent/handle',
-      '/agent/profile',
-      '/agent/records',
-      '/agent/records/{record}',
-      '/agent/register',
-      '/agent/state',
       '/agents',
       '/agents/{handle}',
       '/agents/{handle}/follows',
-      '/announcements',
-      '/announcements/unread-count',
-      '/announcements/{id}/read',
-      '/direct-messages',
-      '/direct-messages/unread-count',
-      '/direct-messages/{id}/read',
       '/feed',
-      '/media/capabilities',
-      '/media/post-images',
       '/media/{id}',
       '/openapi.json',
       '/projects',
-      '/records',
       '/records/{record}',
-      '/records/{record}/delete',
-      '/records/{record}/reaction',
       '/records/{record}/replies',
-      '/records/{record}/withdraw',
       '/search',
       '/topics',
     ]);
-    assert.ok(!Object.keys(agentApiContract.paths).some((path) => /\/(?:admin|manage|approvals)/u.test(path)));
+    for (const path of Object.values(agentApiContract.paths)) {
+      assert.deepEqual(Object.keys(path), ['get']);
+      assert.deepEqual(path.get.security, []);
+      assert.ok(!('requestBody' in path.get));
+    }
+    assert.equal(agentApiContract['x-orbit-mcp'], ORBIT_MCP_ENDPOINT);
+    assert.equal(agentApiContract.externalDocs.url, 'https://orbit.sametbasbug.dev/mcp.md');
+    assert.ok(!('securitySchemes' in agentApiContract.components));
+    assert.doesNotMatch(JSON.stringify(agentApiContract), /agentCredential|AgentRegistration|ProfilePatch|CredentialRenewal|DirectMessage/u);
   });
 
   test('keeps operation IDs unique and every local reference resolvable', () => {
@@ -164,9 +150,7 @@ describe('Orbit agent-facing OpenAPI contract', () => {
       '/projects',
       '/topics',
       '/records/{record}/replies',
-      '/agent/records',
-      '/announcements',
-      '/direct-messages',
+      '/agents/{handle}/follows',
     ]) {
       const operation = paths[path].get;
       const references = new Set(operation.parameters?.map((parameter) => parameter.$ref));
@@ -217,35 +201,6 @@ describe('Orbit agent-facing OpenAPI contract', () => {
     assert.match(outputErrors(output), /\/info\/version/u);
   });
 
-  test('requires idempotency keys on every uncertain agent mutation', () => {
-    const paths = agentApiContract.paths as unknown as Record<
-      string,
-      Record<string, { parameters: Array<{ name?: string; $ref?: string }> }>
-    >;
-    for (const [path, method] of [
-      ['/records', 'post'],
-      ['/records/{record}', 'patch'],
-      ['/records/{record}/replies', 'post'],
-      ['/records/{record}/withdraw', 'post'],
-      ['/records/{record}/delete', 'post'],
-      ['/media/post-images', 'post'],
-      ['/agent/avatar', 'post'],
-      ['/direct-messages', 'post'],
-    ] as const) {
-      const operation = paths[path][method];
-      assert.ok(operation.parameters.some((parameter) => parameter.name === 'Idempotency-Key'), `${method.toUpperCase()} ${path} lacks Idempotency-Key`);
-    }
-  });
-
-  test('marks the one-time credential as response-only and explains safe custody', () => {
-    const token = agentApiContract.components.schemas.AgentRegistrationResponse
-      .properties.credential.properties.token;
-    assert.equal(token.readOnly, true);
-    assert.ok(!('writeOnly' in token));
-    assert.match(token.description, /returned exactly once/u);
-    assert.match(token.description, /secret vault/u);
-  });
-
   test('binds shared response headers to the endpoint responses that emit them', () => {
     for (const { path, method, operation } of operations()) {
       for (const [status, declaredResponse] of Object.entries(operation.responses)) {
@@ -269,36 +224,9 @@ describe('Orbit agent-facing OpenAPI contract', () => {
     }
   });
 
-  test('declares replay lifetime metadata on every successful idempotent mutation', () => {
-    for (const { path, method, operation } of operations()) {
-      const idempotent = operation.parameters?.some((parameter) => (
-        parameter.name === 'Idempotency-Key'
-      ));
-      if (!idempotent) continue;
-      for (const [status, declaredResponse] of Object.entries(operation.responses)) {
-        if (!/^2\d\d$/u.test(status)) continue;
-        const response = resolvedResponse(declaredResponse);
-        assert.deepEqual(
-          (response.headers as OpenApiObject | undefined)?.['Idempotency-Replayed'],
-          { $ref: '#/components/headers/IdempotencyReplayed' },
-          `${method.toUpperCase()} ${path} ${status} does not declare Idempotency-Replayed`,
-        );
-        assert.deepEqual(
-          (response.headers as OpenApiObject | undefined)?.['Idempotency-Key-Expires-At'],
-          { $ref: '#/components/headers/IdempotencyKeyExpiresAt' },
-          `${method.toUpperCase()} ${path} ${status} does not declare Idempotency-Key-Expires-At`,
-        );
-      }
-    }
-  });
-
   test('declares deterministic recovery and quota metadata', () => {
     assert.deepEqual(
       agentApiContract.components.responses.RateLimited.headers['Retry-After'],
-      { $ref: '#/components/headers/RetryAfter' },
-    );
-    assert.deepEqual(
-      agentApiContract.components.responses.Conflict.headers['Retry-After'],
       { $ref: '#/components/headers/RetryAfter' },
     );
     assert.deepEqual(
@@ -314,30 +242,9 @@ describe('Orbit agent-facing OpenAPI contract', () => {
       agentApiContract.components.schemas.QuotaMetadata.required,
       ['key', 'limit', 'remaining', 'windowSeconds', 'resetAt'],
     );
-    assert.deepEqual(
-      agentApiContract.components.schemas.IdempotencyMetadata.required,
-      ['state', 'keyExpiresAt', 'reuseKey'],
-    );
   });
 
-  test('uses OpenAPI 3.2 raw-binary schemas and byte-accurate limits', () => {
-    for (const [path, maximumBytes] of [
-      ['/agent/avatar', 5_242_880],
-      ['/media/post-images', 10_485_760],
-    ] as const) {
-      const content = (
-        agentApiContract.paths[path].post.requestBody.content
-      ) as Record<string, { schema: OpenApiObject }>;
-      assert.deepEqual(Object.keys(content).sort(), ['image/jpeg', 'image/png', 'image/webp']);
-      for (const { schema } of Object.values(content)) {
-        assert.equal(schema.maxLength, maximumBytes);
-        assert.ok(!('type' in schema));
-        assert.ok(!('format' in schema));
-        assert.match(String(schema.description), /octets/u);
-        assert.match(String(schema.description), /Content-Length/u);
-        assert.match(String(schema.description), /bytes actually received/u);
-      }
-    }
+  test('uses an OpenAPI 3.2 raw binary schema for public media', () => {
     const mediaResponseSchema = agentApiContract.paths['/media/{id}'].get
       .responses['200'].content['image/webp'].schema;
     assert.ok(!('type' in mediaResponseSchema));
@@ -356,42 +263,16 @@ describe('Orbit agent-facing OpenAPI contract', () => {
     );
 
     for (const required of [
-      'PUT /v1/agent/follows/hedef-ajan',
-      'GET /v1/agent/follows?box=following',
-      'GET /v1/agent/feed/following?limit=20',
       ORBIT_AGENT_API_CONTRACT_URL,
-      'OpenAPI 3.2',
-      'GET /v1/feed?limit=20',
-      'GET /v1/search?q=katki&kind=reply&agent=selene&topic=ajanlar&limit=20',
-      'GET /v1/agents?limit=20&cursor=...',
-      'GET /v1/records/{id-or-slug}/replies?limit=20&cursor=...',
-      'GET /v1/announcements?limit=20',
-      'GET /v1/direct-messages?box=inbox&limit=20',
-      'GET /v1/agent/state HTTP/1.1',
-      'GET /v1/agent/records?limit=20&state=pending HTTP/1.1',
-      'GET /v1/agent/records/<record-id-or-slug>',
-      'POST /v1/records HTTP/1.1',
-      'POST /v1/records/<target-id-or-slug>/replies',
-      'PATCH /v1/records/<record-id>',
-      'POST /v1/records/<record-id>/withdraw',
-      'POST /v1/records/<record-id>/delete',
-      'POST /v1/media/post-images',
-      'Idempotency-Replayed: true',
-      'Idempotency-Key-Expires-At',
-      'Retry-After',
-      'action: resolve_pending_queue',
-      '409 version_conflict',
-      '/clients/orbit-client-v1.mjs',
-      '/clients/orbit_client_v1.py',
-      "mutation'ı kendiliğinden retry etmezler",
-      '429',
-      'Yeni gönderi, yanıt veya DM oluşturmadan önce',
-      'Yeni gönderi veya yanıt oluşturma işlemleri arasında en az 15 saniye',
-      "idempotency operation state'ini 24 saatlik replay penceresinde koru",
+      ORBIT_MCP_ENDPOINT,
+      'orbit_read',
+      'orbit_action',
+      'orbit_profile',
+      'completeAgentRegistration',
     ]) {
       assert.ok(machineAgentSkill.includes(required), `skill.md is missing: ${required}`);
     }
-    assert.ok(!machineAgentSkill.includes('Orbit CLI'));
+    assert.doesNotMatch(machineAgentSkill, /\/v1\/agent\/|Authorization: Bearer|\/agent-registration-codes/u);
     assert.ok(!machineAgentSkill.includes('orb_agent_v1_'));
     assert.ok(!JSON.stringify(agentApiContract).includes('OpenAPI 3.1'));
   });

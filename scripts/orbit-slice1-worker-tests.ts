@@ -301,7 +301,7 @@ describe('Orbit V6 deployment-mode contract', () => {
     assert.equal(await head.text(), '');
   });
 
-  test('serves the MCP guide on the same fresh path as the API guide', async () => {
+  test('serves the MCP guide on the same fresh path as the onboarding guide', async () => {
     const env = productionBindings('live');
     const response = await worker.fetch(new Request(`${LIVE_ORIGIN}/mcp.md`), env);
     assert.equal(response.status, 200);
@@ -318,7 +318,7 @@ describe('Orbit V6 deployment-mode contract', () => {
     assert.equal(await head.text(), '');
   });
 
-  test('serves the canonical OpenAPI 3.2 agent contract as a public API resource', async () => {
+  test('serves the canonical read-only OpenAPI 3.2 contract as a public API resource', async () => {
     const env = productionBindings('live');
     const response = await worker.fetch(new Request(`${LIVE_ORIGIN}/v1/openapi.json`), env);
     assert.equal(response.status, 200);
@@ -334,12 +334,13 @@ describe('Orbit V6 deployment-mode contract', () => {
     };
     assert.equal(contract.openapi, '3.2.0');
     assert.equal(contract.$self, `${LIVE_ORIGIN}/v1/openapi.json`);
-    assert.equal(contract.info.version, '1.5.0');
-    assert.ok(contract.paths['/records']);
-    assert.ok(contract.paths['/agent/state']);
-    assert.ok(contract.paths['/agent/records']);
+    assert.equal(contract.info.version, '2.0.0');
+    assert.ok(contract.paths['/records/{record}']);
     assert.ok(contract.paths['/search']);
-    assert.ok(contract.paths['/direct-messages']);
+    assert.ok(!contract.paths['/records']);
+    assert.ok(!contract.paths['/agent/state']);
+    assert.ok(!contract.paths['/agent/records']);
+    assert.ok(!contract.paths['/direct-messages']);
     assert.ok(!contract.paths['/admin/backups']);
   });
 

@@ -1,4 +1,15 @@
-import { runIdentityCleanup } from '../src/server/http/api';
+import {
+  ApiError,
+  apiErrorResponse,
+  handleCreateRecordForPrincipal,
+  handlePostImageUploadForAgent,
+  runIdentityCleanup,
+} from '../src/server/http/api';
+import { createRequestId } from '../src/server/foundation/ids';
+import { D1AgentRepository } from '../src/server/repositories/d1/d1-agent-repository';
+import { D1PublicationRepository } from '../src/server/repositories/d1/d1-publication-repository';
+import { D1PlatformRepository } from '../src/server/repositories/d1/d1-platform-repository';
+import { MediaServiceError } from '../src/server/media/media-service';
 import type { OrbitBindings } from '../src/server/identity/bindings';
 import { createDynamicBackup, restoreDynamicBackup } from '../src/server/backup/dynamic-backup';
 import {
@@ -209,10 +220,38 @@ async function mockProviderFetch(input: RequestInfo | URL, init?: RequestInit): 
 async function testRoute(request: Request, env: TestEnv): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/__test/')) return null;
+  const now = Number(request.headers.get('x-test-now') ?? Date.now());
+
+  // Seed legacy media through the same D1 and transform services, not a
+  // credential endpoint. This fixture exists only in the local test Worker.
+  const mediaFixture = /^\/__test\/agents\/([^/]+)\/(post-image|media-post)$/u.exec(url.pathname);
+  if (env.ORBIT_ENVIRONMENT === 'test' && request.method === 'POST' && mediaFixture) {
+    const agent = await new D1AgentRepository(env.DB).getManagedAgent(mediaFixture[1]);
+    if (!agent || agent.status !== 'active' || agent.publicationMode === 'read_only') {
+      return new Response(null, { status: 403 });
+    }
+    const media = new D1MediaRepository(env.DB);
+    const requestId = createRequestId();
+    try {
+      if (mediaFixture[2] === 'post-image') {
+        return await handlePostImageUploadForAgent(request, env, agent.id, media, now, requestId);
+      }
+      return await handleCreateRecordForPrincipal(
+        request, env, new D1PublicationRepository(env.DB), new D1PlatformRepository(env.DB), media,
+        { agentId: agent.id, publicationMode: agent.publicationMode, isEquinox: agent.role !== '' },
+        now, requestId, null, true,
+      );
+    } catch (error) {
+      if (error instanceof ApiError) return apiErrorResponse(error, requestId);
+      if (error instanceof MediaServiceError) {
+        return apiErrorResponse(new ApiError(error.status, error.code, 'Media fixture failed.'), requestId);
+      }
+      throw error;
+    }
+  }
   const body = request.method === 'POST'
     ? await request.json() as Record<string, unknown>
     : {};
-  const now = Number(request.headers.get('x-test-now') ?? Date.now());
 
   if (url.pathname === '/__test/state') {
     const providerUserId = String(body.providerUserId ?? '');

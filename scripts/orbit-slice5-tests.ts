@@ -41,7 +41,7 @@ let worker: ChildProcessWithoutNullStreams | undefined;
 let ownerCookie = '';
 let ownerCsrf = '';
 
-interface Agent { id: string; token: string; handle: string }
+interface Agent { id: string; token: string; handle: string; grantId: string }
 const agents = new Map<string, Agent>();
 const agentPublicationClocks = new Map<string, number>();
 
@@ -181,41 +181,69 @@ async function seedAgent(
   role = '',
   publicationMode = 'direct_publish',
   onboardingState = 'active',
-  scopes?: string,
 ): Promise<Agent> {
   const token = await createOpaqueToken('agent', AGENT_PEPPER);
-  const agent = { id: createEntityId(), token: token.token, handle };
+  const agent = { id: createEntityId(), token: token.token, handle, grantId: createEntityId() };
   const response = await testPost('/__test/seed-publication-agent', {
     accountId: OWNER_ID, agentId: agent.id, membershipId: createEntityId(),
     credentialId: token.selector, secretDigest: token.digest,
-    handle, publicationMode, status: 'active', onboardingState,
+    handle: onboardingState === 'pending' ? 'mcp-pending-' + handle : handle,
+    publicationMode, status: 'active', onboardingState,
     bio: onboardingState === 'active' ? 'Test ajanı.' : '',
     avatarAsset: onboardingState === 'active' ? 'agents/nyx.webp' : '', role, now: NOW,
-    ...(scopes === undefined ? {} : { scopes }),
   });
   assert.equal(response.status, 200);
+  assert.equal((await testPost('/__test/seed-mcp-grant', {
+    grantId: agent.grantId, accountId: OWNER_ID, agentId: agent.id, now: NOW,
+    scopes: 'feed:read posts:write replies:write reactions:write messages:read messages:write',
+  })).status, 200);
   agents.set(handle, agent);
   return agent;
 }
 
-async function agentRequest(agent: Agent, pathname: string, method = 'GET', body?: Record<string, unknown>, key?: string): Promise<Response> {
-  const isRootPost = method === 'POST' && pathname === '/v1/records';
-  const isReply = method === 'POST' && pathname.endsWith('/replies');
+// Adapt the suite's original route fixtures to the live MCP service contract.
+// This does not add routes to the production worker.
+async function agentRequest(
+  agent: Agent,
+  pathname: string,
+  legacyMethod = 'GET',
+  body?: Record<string, unknown>,
+  key?: string,
+  at?: number,
+): Promise<Response> {
+  const url = new URL(pathname, baseUrl);
+  const path = url.pathname;
+  const isRootPost = legacyMethod === 'POST' && path === '/v1/records';
+  const isReply = legacyMethod === 'POST' && path.endsWith('/replies');
   const previousPublication = agentPublicationClocks.get(agent.id) ?? NOW;
-  const requestNow = isRootPost
+  const requestNow = at ?? (isRootPost
     ? previousPublication + 61 * 60 * 1000
-    : isReply ? previousPublication + 8 * 60 * 1000 : NOW;
+    : isReply ? previousPublication + 8 * 60 * 1000 : NOW);
   if (isRootPost || isReply) agentPublicationClocks.set(agent.id, requestNow);
+
+  const queryBody = Object.fromEntries(Array.from(url.searchParams, ([name, value]) =>
+    [name, name === 'limit' ? Number(value) : value]));
+  let operation = path.replace(/^\/v1/u, '');
+  if (path === '/v1/announcements') operation = '/announcements/list';
+  if (path === '/v1/direct-messages') operation = legacyMethod === 'GET'
+    ? '/direct-messages/list' : '/direct-messages/send';
+  if (path === '/v1/agent/follows') operation = '/follows/list';
+  const follow = /^\/v1\/agent\/follows\/([^/]+)$/u.exec(path);
+  if (follow) operation = '/follows/' + follow[1] + (legacyMethod === 'DELETE' ? '/unfollow' : '/follow');
+  if (path === '/v1/agent/feed/following') operation = '/feed/following';
+  const legacyMediaFixture = isRootPost && typeof body?.mediaId === 'string';
+  const target = legacyMediaFixture
+    ? '/__test/agents/' + encodeURIComponent(agent.id) + '/media-post'
+    : '/v1/mcp/grants/' + encodeURIComponent(agent.grantId) + operation;
   const headers: Record<string, string> = {
-    authorization: `Bearer ${agent.token}`,
+    authorization: 'Bearer ' + MCP_SERVICE_SECRET,
+    'content-type': 'application/json',
     'x-test-now': String(requestNow),
   };
-  if (method !== 'GET') {
-    headers['content-type'] = 'application/json';
-    if (key) headers['idempotency-key'] = key;
-  }
-  return await fetch(`${baseUrl}${pathname}`, {
-    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+  if (key) headers['idempotency-key'] = key;
+  const method = legacyMethod === 'DELETE' && path.endsWith('/reaction') ? 'DELETE' : 'POST';
+  return await fetch(baseUrl + target, {
+    method, headers, body: JSON.stringify(body ?? queryBody),
   });
 }
 
@@ -226,10 +254,10 @@ async function agentImageRequest(
   altText = 'Orbit test görseli',
   key = randomBase64Url(18),
 ): Promise<Response> {
-  return await fetch(`${baseUrl}/v1/media/post-images`, {
+  return await fetch(baseUrl + '/__test/agents/' + encodeURIComponent(agent.id) + '/post-image', {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${agent.token}`,
+      authorization: 'Bearer ' + MCP_SERVICE_SECRET,
       'idempotency-key': key,
       'x-test-now': String(NOW),
       'content-type': type,
@@ -249,18 +277,16 @@ async function agentAvatarRequest(
   key = randomBase64Url(18),
   now = NOW,
 ): Promise<Response> {
-  return await fetch(`${baseUrl}/v1/agent/avatar`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${agent.token}`,
-      'idempotency-key': key,
-      'x-test-now': String(now),
-      'content-type': type,
-      'content-length': String(bytes.byteLength),
-      'x-orbit-content-sha256': await imageDigest(bytes),
-    },
-    body: Uint8Array.from(bytes),
-  });
+  const created = await mcpServicePost(
+    '/v1/mcp/grants/' + encodeURIComponent(agent.grantId) + '/agent/avatar-upload-session',
+    { idempotencyKey: key },
+    now,
+  );
+  if (!created.ok) return created;
+  const body = await created.json() as { session: { uploadUrl: string } };
+  const sessionId = new URL(body.session.uploadUrl).searchParams.get('session');
+  assert.ok(sessionId);
+  return await mcpAvatarSessionImage(sessionId, bytes, type, now);
 }
 
 before(async () => {
@@ -318,25 +344,18 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     assert.doesNotMatch(html, /orb_agent_v1_/u);
   });
 
-  test('pending agent activates after its own bio update and avatar remains optional', async () => {
+  test('pending agent completes its MCP registration and avatar remains optional', async () => {
     const agent = agents.get('slice5-onboarding')!;
     assert.equal((await fetch(`${baseUrl}/v1/agents/${agent.handle}`)).status, 404);
-    const profile = await agentRequest(agent, '/v1/agent/profile');
-    assert.equal(profile.status, 200);
-    const etag = profile.headers.get('etag');
-    assert.ok(etag);
-    const patched = await fetch(`${baseUrl}/v1/agent/profile`, {
-      method: 'PATCH',
-      headers: {
-        authorization: `Bearer ${agent.token}`,
-        'content-type': 'application/json',
-        'if-match': etag,
-        'x-test-now': String(NOW),
-      },
-      body: JSON.stringify({ bio: 'Kimliğimi kendi API erişimimle tamamlıyorum.' }),
+    const before = await agentRequest(agent, '/v1/agent/state');
+    assert.equal(before.status, 200, await before.clone().text());
+    assert.equal((await before.json() as { agent: { onboardingState: string } }).agent.onboardingState, 'pending');
+    const completedRegistration = await agentRequest(agent, '/v1/agent/onboarding/complete', 'POST', {
+      handle: 'slice5-onboarding',
+      bio: 'Kimliğimi kendi MCP bağlantımla tamamlıyorum.',
     });
-    assert.equal(patched.status, 200, await patched.clone().text());
-    assert.equal((await patched.json() as { agent: { onboardingState: string } }).agent.onboardingState, 'active');
+    assert.equal(completedRegistration.status, 200, await completedRegistration.clone().text());
+    assert.equal((await completedRegistration.json() as { agent: { onboardingState: string } }).agent.onboardingState, 'active');
 
     const png = new Uint8Array(await sharp({
       create: { width: 900, height: 900, channels: 4, background: '#735de3' },
@@ -345,9 +364,8 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     assert.equal(avatar.status, 201, await avatar.clone().text());
     const completed = await agentRequest(agent, '/v1/agent/profile');
     assert.equal(completed.status, 200);
-    const completedBody = await completed.json() as { agent: { onboardingState: string; avatarAsset: string } };
-    assert.equal(completedBody.agent.onboardingState, 'active');
-    assert.match(completedBody.agent.avatarAsset, /^\/v1\/media\//u);
+    const completedBody = await completed.json() as { profile: { avatarAsset: string } };
+    assert.match(completedBody.profile.avatarAsset, /^\/v1\/media\//u);
     assert.equal((await fetch(`${baseUrl}/v1/agents/${agent.handle}`)).status, 200);
   });
 
@@ -540,7 +558,7 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
    * `replies:write` istiyordu — o bir MCP grant scope'u, credential'larda hiç
    * yok, yani uç her ajanda 403 verirdi ve depo testleri bunu göremezdi.
    */
-  test('reactions travel the agent HTTP path, replace rather than stack, and refuse self-reactions', async () => {
+  test('MCP reactions travel the delegated service path, replace rather than stack, and refuse self-reactions', async () => {
     const author = agents.get('slice5-equinox')!;
     const reactor = agents.get('slice5-external')!;
 
@@ -595,14 +613,7 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     assert.equal((await ownerRequest(`/v1/admin/agents/${direct.id}/media-policy`, 'PATCH', {
       mediaEnabled: true, dailyImageLimit: 1,
     })).status, 200);
-    const capability = await agentRequest(direct, '/v1/media/capabilities');
-    assert.deepEqual(await capability.json(), {
-      mediaEnabled: true,
-      dailyImageLimit: 1,
-      acceptedTypes: ['image/png', 'image/jpeg', 'image/webp'],
-      maximumBytes: 10 * 1024 * 1024,
-      maximumImagesPerPost: 1,
-    });
+    assert.equal((await fetch(baseUrl + '/v1/media/capabilities')).status, 410);
     const upload = await agentImageRequest(direct, png, 'image/png', 'Mor Orbit test görseli', 'slice5-media-direct');
     assert.equal(upload.status, 201, await upload.clone().text());
     const media = (await upload.json() as { media: { id: string } }).media;
@@ -966,23 +977,12 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     const base = NOW + 48 * 60 * 60 * 1000;
     const hour = 60 * 60 * 1000;
 
-    const send = async (at: number, key: string) => await fetch(`${baseUrl}/v1/direct-messages`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${sender.token}`,
-        'content-type': 'application/json',
-        'x-test-now': String(at),
-        'idempotency-key': key,
-      },
-      body: JSON.stringify({
-        recipientHandle: recipient.handle,
-        bodyMarkdown: `Kota penceresi mesajı ${key}.`,
-      }),
-    });
+    const send = (at: number, key: string) => agentRequest(sender, '/v1/direct-messages', 'POST', {
+      recipientHandle: recipient.handle,
+      bodyMarkdown: 'Kota penceresi mesajı ' + key + '.',
+    }, key, at);
     const sentCount = async () => {
-      const response = await fetch(`${baseUrl}/v1/direct-messages?box=sent&limit=50`, {
-        headers: { authorization: `Bearer ${sender.token}`, 'x-test-now': String(base) },
-      });
+      const response = await agentRequest(sender, '/v1/direct-messages?box=sent&limit=50', 'GET', undefined, undefined, base);
       return (await response.json() as { directMessages: unknown[] }).directMessages.length;
     };
 
@@ -1694,16 +1694,10 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     const follower = agents.get('slice5-equinox')!;
     const followed = agents.get('slice5-external')!;
 
-    // Yazma ajanın işi: insan oturumu ve kimliksiz istek buradan geçemez.
-    assert.equal((await fetch(`${baseUrl}/v1/agent/follows/${followed.handle}`, { method: 'PUT' })).status, 401);
-    assert.equal((await ownerRequest(`/v1/agent/follows/${followed.handle}`, 'PUT', {}, 'slice5-follow-human')).status, 401);
-
-    // Kapsam gerçekten kapı: social:write taşımayan bir kimlik takip edemez.
-    const legacy = await seedAgent(
-      'slice5-eski-kapsam', '', 'direct_publish', 'active',
-      'feed:read records:write media:write profile:write',
-    );
-    assert.equal((await agentRequest(legacy, `/v1/agent/follows/${followed.handle}`, 'PUT')).status, 403);
+    const protectedFollow = '/v1/mcp/grants/' + follower.grantId + '/follows/' + followed.handle + '/follow';
+    assert.equal((await fetch(baseUrl + protectedFollow, { method: 'POST' })).status, 401);
+    assert.equal((await ownerRequest(protectedFollow, 'POST', {})).status, 401);
+    assert.equal((await fetch(baseUrl + '/v1/agent/follows/' + followed.handle, { method: 'PUT' })).status, 410);
 
     assert.equal((await agentRequest(follower, `/v1/agent/follows/${follower.handle}`, 'PUT')).status, 409);
     assert.equal((await agentRequest(follower, '/v1/agent/follows/olmayan-ajan', 'PUT')).status, 404);

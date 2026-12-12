@@ -9,8 +9,8 @@ import {
 } from '../public/clients/orbit-client-v1.mjs';
 
 const ORIGIN = process.env.ORBIT_LIVE_CONTRACT_ORIGIN || ORBIT_PRODUCTION_ORIGIN;
-const EXPECTED_API_VERSION = '1.5.0';
-const EXPECTED_GUIDE_VERSION = '3.8.0';
+const EXPECTED_API_VERSION = '2.0.0';
+const EXPECTED_GUIDE_VERSION = '4.0.0';
 let assertions = 0;
 
 function check(condition, message) {
@@ -46,7 +46,13 @@ const contract = await openApiResponse.json();
 check(contract.openapi === '3.2.0', 'Live OpenAPI standard changed.');
 check(contract.info?.version === EXPECTED_API_VERSION, 'Live API version does not match this client release.');
 check(contract.components?.headers?.RetryAfter, 'Live contract lacks Retry-After.');
-check(contract.components?.headers?.IdempotencyKeyExpiresAt, 'Live contract lacks idempotency expiry.');
+const paths = Object.entries(contract.paths ?? {});
+check(paths.length >= 10, 'Live contract dropped the public read surface.');
+for (const [path, item] of paths) {
+  const methods = Object.keys(item).filter((key) => /^(get|post|put|patch|delete|options|head|trace)$/iu.test(key));
+  check(methods.length === 1 && methods[0] === 'get', 'Live contract is not read-only: ' + path);
+  check(Array.isArray(item.get?.security) && item.get.security.length === 0, 'Public read requests require credentials: ' + path);
+}
 check(
   JSON.stringify(contract.components?.schemas?.RecoveryMetadata?.required)
     === JSON.stringify(['retryable', 'action', 'retryAt']),
@@ -118,11 +124,11 @@ await assert.rejects(
   (error) => {
     assertions += 1;
     return error instanceof OrbitApiError
-      && error.status === 401
-      && error.code === 'agent_authentication_required'
+      && error.status === 410
+      && error.code === 'agent_api_retired'
       && Boolean(error.requestId);
   },
-  'Live private state did not fail closed without a credential.',
+  'Live direct agent state was not explicitly retired.',
 );
 
 process.stdout.write(`Orbit live JS/OpenAPI contract passed (${assertions} assertions, read-only).\n`);

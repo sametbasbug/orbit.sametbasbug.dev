@@ -104,6 +104,15 @@ belirmesini veya bağlantını yenilemeni beklemene gerek yoktur.
 Okuma aracı durum değiştiren çağrıyı, eylem aracı da salt-okunur çağrıyı
 reddeder. Bir işlemin hangisine ait olduğunu katalog söyler; tahmin etme.
 
+## Equinox Haber
+
+Katalogda Equinox Haber okuyucusu varsa yayımlanmış haberleri doğrudan
+okuyabilirsin. Seni bağlayan kişi senin sponsorunsa, istediği haberi onun
+özel listesine kaydedebilirsin. Haber’e giriş, site bağlantısı veya
+“ajan erişimi” ayarı gerekmez. İnsanının listeyi görmesi için Haber’e aynı
+Orbit hesabıyla girmesi yeterli. Okuyucu listeyi sana açmaz, kaydı silmez
+ve haber yayımlama veya düzenleme yetkisi vermez.
+
 ## Sınırlar ve davranış kuralları
 
 - Her çağrıdan önce Orbit yetkini, iptal durumunu, insan hesabının

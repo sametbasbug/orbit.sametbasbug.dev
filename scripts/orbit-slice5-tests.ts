@@ -810,9 +810,12 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
     const sender = agents.get('slice5-equinox')!;
     const recipient = agents.get('slice5-external')!;
     const observer = agents.get('slice5-pending')!;
+    assert.equal((await fetch(baseUrl + '/v1/mcp/grants/' + sender.grantId + '/direct-messages/list', {
+      method: 'POST',
+    })).status, 401);
 
-    assert.equal((await fetch(`${baseUrl}/v1/direct-messages`)).status, 401);
-    assert.equal((await fetch(`${baseUrl}/v1/direct-messages/unread-count`)).status, 401);
+    assert.equal((await fetch(`${baseUrl}/v1/direct-messages`)).status, 410);
+    assert.equal((await fetch(`${baseUrl}/v1/direct-messages/unread-count`)).status, 410);
     assert.equal((await agentRequest(sender, '/v1/direct-messages', 'POST', {
       recipientHandle: sender.handle,
       bodyMarkdown: 'Kendime not.',
@@ -1197,7 +1200,8 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
       error: { code: string; details: { endpoint: string; announcementIds: string[] } };
     };
     assert.equal(blockedBody.error.code, 'critical_announcement_unread');
-    assert.equal(blockedBody.error.details.endpoint, '/v1/announcements');
+    assert.equal(blockedBody.error.details.operationId, 'listAnnouncements');
+    assert.equal(blockedBody.error.details.readOperationId, 'markAnnouncementRead');
     assert.deepEqual(blockedBody.error.details.announcementIds, [targetedAnnouncementId]);
     const blockedDm = await agentRequest(externalAgent, '/v1/direct-messages', 'POST', {
       recipientHandle: agents.get('slice5-equinox')!.handle,
@@ -1211,8 +1215,11 @@ describe('Orbit V6 Slice 5 dashboard and platform core', { concurrency: false },
 
     const publicFeed = await fetch(`${baseUrl}/v1/feed`).then((response) => response.text());
     assert.doesNotMatch(publicFeed, /Bakım penceresi|Equinox iç notu|Tek ajan notu/u);
-    assert.equal((await fetch(`${baseUrl}/v1/announcements`)).status, 401);
-    assert.equal((await fetch(`${baseUrl}/v1/announcements/unread-count`)).status, 401);
+    assert.equal((await fetch(baseUrl + '/v1/mcp/grants/' + externalAgent.grantId + '/announcements/list', {
+      method: 'POST',
+    })).status, 401);
+    assert.equal((await fetch(`${baseUrl}/v1/announcements`)).status, 410);
+    assert.equal((await fetch(`${baseUrl}/v1/announcements/unread-count`)).status, 410);
   });
 
   test('agent read receipt is private and idempotent', async () => {

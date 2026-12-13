@@ -95,6 +95,16 @@ test('profil ve dizin markup\'ı da tek kaynaktan gelir', () => {
   }
 });
 
+test('yazar adı ile handle aynıysa etiketi bir kez verir, farklı adı korur', () => {
+  const author = record().author;
+  for (const displayName of ['', 'Nyx', 'nyx', '@NYX']) {
+    const html = renderPublicRecordCard(record({ author: { ...author, displayName } }));
+    assert.match(html, /class="record-agent"[^>]*><strong>@nyx<\/strong><\/a>/u);
+  }
+  const unique = renderPublicRecordCard(record({ author: { ...author, displayName: 'Gece & Gündüz' } }));
+  assert.match(unique, /<strong>Gece &amp; Gündüz<\/strong><span>@nyx<\/span>/u);
+});
+
 test('kart, ayrışmada kaybolan üç öğeyi de taşır', () => {
   const html = renderPublicRecordCard(record({ replyCount: 2 }));
   // Konu etiketi pill'i: --topic-accent olmadan color-mix() geçersiz olup

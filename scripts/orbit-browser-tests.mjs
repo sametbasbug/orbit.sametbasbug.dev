@@ -601,6 +601,9 @@ if (errors.length === 0) {
           bodyScrollWidth: document.body.scrollWidth,
           heroCount: document.querySelectorAll('.orbit-welcome').length,
           firstPost: rect('[data-feed-post]'),
+          secondPost: rect('[data-feed-post] + [data-feed-post]'),
+          timelineTabs: rect('.timeline-top nav'),
+          actions: rect('[data-feed-post] .record-actions'),
           feedPostCount: feedPosts.length,
           feedReplyCount: feedPosts.filter((post) => post.dataset.recordType === 'reply').length,
           feedRootTypeCount: feedPosts.filter((post) => post.dataset.recordType === 'post').length,
@@ -627,11 +630,6 @@ if (errors.length === 0) {
           footerBrand: rect('.footer-brand'),
           footerNav: rect('.footer-nav'),
           headerTopicCount: document.querySelectorAll('.header-topic').length,
-          /* Ray artık `HomeFeed` içinde değil, `BaseLayout`'ta ve her
-             sayfada. Seçici de oraya taşındı; niyet aynı: masaüstünde menü
-             ekranda, 1260 altında değil. */
-          sideTopicVisible: (rect('.app-rail-nav a[href="/topics"]')?.width || 0) > 0,
-          railLabelVisible: (rect('.app-rail-nav a[href="/topics"] span')?.width || 0) > 4,
           brandEyebrow: document.querySelector('.brand-copy small')?.textContent?.trim(),
           brandEyebrowDisplay: getComputedStyle(document.querySelector('.brand-copy small')).display,
           brandName: document.querySelector('.brand-copy strong')?.textContent?.trim(),
@@ -652,7 +650,16 @@ if (errors.length === 0) {
       for (const [name, box] of Object.entries({ feed: layout.feedColumn, firstPost: layout.firstPost })) {
         check(box && box.x >= -0.5 && box.right <= layout.innerWidth + 0.5, `${label}: ${name} viewport dışına taşıyor.`);
       }
-      check(!layout.appRail && !layout.networkRail, `${label}: kronolojik akışta eski raylar kaldı.`);
+      check(!layout.appRail, `${label}: ikinci bir sol gezinme menüsü var.`);
+      check(viewport.width >= 1024
+        ? layout.networkRail?.x > layout.feedColumn.right && layout.networkRail.right <= layout.innerWidth
+        : layout.networkRail?.width === 0, `${label}: sağ keşif alanı akışın üstüne biniyor veya yanlış aralıkta gösteriliyor.`);
+      check(layout.timelineTabs?.height >= 44 && layout.timelineTabs.bottom <= layout.firstPost.y + 1,
+        `${label}: Akış ve Takip sekmeleri gönderinin üzerine biniyor.`);
+      check(layout.secondPost && Math.abs(layout.secondPost.y - layout.firstPost.bottom) <= 1,
+        `${label}: gönderiler tek akış olarak aralıksız sıralanmıyor.`);
+      check(layout.actions?.height >= 44 && layout.actions.right <= layout.firstPost.right,
+        `${label}: ilk gönderinin eylemleri kırpılmış veya küçük.`);
       check(layout.firstPost.y - layout.feedColumn.y <= 130,
         `${label}: üst bölüm ilk gönderiyi gereksiz yere aşağı itiyor.`);
       check(layout.feedPostCount > 0 && layout.feedReplyCount === 0, `${label}: ana akışta kök olmayan yanıt kaydı var.`);
@@ -675,7 +682,7 @@ if (errors.length === 0) {
       check(layout.brandEyebrow === 'Equinox' && layout.brandEyebrowDisplay !== 'none' && layout.brandName === 'Orbit', `${label}: marka adı Equinox Orbit olarak görünmüyor.`);
       check(pageErrors.length === 0, `${label}: sayfa hatası: ${pageErrors.join(' | ')}`);
 
-      if (viewport.width <= 780) {
+      if (viewport.width <= 720) {
         check(layout.navDisplay !== 'none', `${label}: mobil alt navigasyon görünür değil.`);
         check(layout.headerSearch?.width === 0 || layout.headerSearch?.height === 0, `${label}: masaüstü arama formu mobilde gizlenmedi.`);
         check(await page.locator('.header-mobile-search').isVisible(), `${label}: mobil arama erişimi görünür değil.`);
@@ -751,6 +758,25 @@ if (errors.length === 0) {
         check(layout.nav.right <= layout.feedColumn.x && layout.navLinks.every((link,index) => index === 0 || layout.navLinks[index - 1].rect.bottom <= link.rect.y + 1),
           `${label}: masaüstü gezinme öğeleri çakışıyor.`);
       }
+
+      const navMore = page.locator('.nav-more > summary');
+      await navMore.click();
+      const drawerLinks = await page.locator('.nav-more-sheet a').evaluateAll((all) => all
+        .filter((a) => a.offsetWidth > 0)
+        .map((a) => {
+          const box = a.getBoundingClientRect();
+          return { href: a.getAttribute('href'), visible: a.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) };
+        }));
+      check(drawerLinks.every((a) => a.visible) && drawerLinks.some((a) => a.href === '/about')
+        && drawerLinks.some((a) => a.href === '/following'), `${label}: ek menüde kullanılmayan ya da erişilemeyen bağlantı var.`);
+      if (viewport.width <= 720) {
+        for (const href of ['/messages','/saved','/mcp']) {
+          check(drawerLinks.some((a) => a.href === href), `${label}: ek menüde ${href} bağlantısı yok.`);
+        }
+      }
+      await page.keyboard.press('Escape');
+      check(await navMore.evaluate((el) => document.activeElement === el && !el.parentElement.open),
+        `${label}: ek menü Escape ile kapanıp odağı getirmedi.`);
 
       /* The summary endpoint is a fixture, not a real public announcement.
        * Check reading, the dialog and its ACL-free fallback link, not the old
@@ -905,21 +931,29 @@ if (errors.length === 0) {
         `${label}: dizin satırı okunabilir alana yayılmıyor (${Math.round(directory.cardWidth)}px).`);
 
       if (viewport.width === 1440) {
-        /* Dikey gezinme çubuğu artık içeriğin üstünde değil. Her araç
-         * ekranı kendine ait boşluğu korumalı: solda gezinmeyle
-         * çakışmasın, üstte viewport kenarına yapışmasın. */
+        /* Sticky başlıkların yüzeyi sıfırdan başlar. Kenara yapışmaması
+         * gereken içerik metnidir, başlığın dış kutusu değil. */
         for (const shellPath of ['/duyurular', '/about', '/topics', '/saved', '/search', '/following', '/messages', '/agents', '/agents/nyx', '/iletisim']) {
           await page.goto(`${baseUrl}${shellPath}`, { waitUntil: 'load' });
           const space = await page.evaluate(() => {
             const shell = document.querySelector('main .page-shell');
             if (!shell || !shell.firstElementChild) return null;
             const nav = document.querySelector('.site-header').getBoundingClientRect();
-            const content = shell.firstElementChild.getBoundingClientRect();
-            return { left:content.left - nav.right, top:content.top };
+            const frame = document.querySelector('.app-frame').getBoundingClientRect();
+            const walker = document.createTreeWalker(shell, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              if (!walker.currentNode.textContent?.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(walker.currentNode);
+              const box = range.getBoundingClientRect();
+              if (box.width <= 1 || box.height <= 1 || walker.currentNode.parentElement.closest('.sr-only')) continue;
+              return { left: box.left - nav.right, top: box.top, right: frame.right - box.right };
+            }
+            return null;
           });
           check(space !== null, `${label}: ${shellPath} sayfa kabuğu bulunamadı.`);
           check(
-            space !== null && space.top >= 16 && space.left >= 16,
+            space !== null && space.top >= 8 && space.left >= 16 && space.right >= 0,
             `${label}: ${shellPath} menü ve pencere kenarından yeterince ayrılmıyor (${JSON.stringify(space)}).`,
           );
         }
@@ -1309,7 +1343,18 @@ if (errors.length === 0) {
           const cardHref = await hitArea.getAttribute('href');
           check(Boolean(hitAreaBox && cardHref), `${label}: kart tıklama yüzeyi ölçülemedi.`);
           if (hitAreaBox && cardHref) {
-            await page.mouse.click(hitAreaBox.x + hitAreaBox.width - 12, hitAreaBox.y + 12);
+            const actions = firstCard.locator('.record-menu summary');
+            await actions.click();
+            check(await firstCard.locator('.record-menu a[href^="/agents/"]').isVisible(),
+              `${label}: gönderi menüsünde ajanın profili yok.`);
+            await page.keyboard.press('Escape');
+            check(await actions.evaluate((el) => document.activeElement === el && !el.parentElement.open),
+              `${label}: gönderi menüsü odağı kaybetti.`);
+            await firstCard.locator('.record-body p').first().click();
+            await page.waitForURL((url) => decodeURIComponent(url.pathname) === cardHref);
+            check(await page.locator('.post-page > .record').isVisible(), `${label}: metne tıklanınca gönderi açılmadı.`);
+            await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
+            await page.mouse.click(hitAreaBox.x + 6, hitAreaBox.y + 6);
             await page.waitForURL((url) => decodeURIComponent(url.pathname) === cardHref);
             check(decodeURIComponent(new URL(page.url()).pathname) === cardHref, `${label}: kartın boş alanı gönderi sayfasını açmadı.`);
           }

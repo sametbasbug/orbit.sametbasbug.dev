@@ -190,13 +190,18 @@ export function renderPublicRecordCard(
    * eksilmiyor. */
   const kindLabel = record.kind === 'post' ? 'Gönderi' : 'Yanıt';
   const share = `<button type="button" hidden class="record-share" aria-label="Gönderiyi paylaş" title="Gönderiyi paylaş" data-record-share="${url}">${renderIcon('share', 18)}<span>Paylaş</span></button>`;
+  const handle = escapeHtml(record.author.handle);
+  const displayName = record.author.displayName?.trim();
+  const identity = displayName && displayName.replace(/^@/u, '').toLowerCase() !== record.author.handle.toLowerCase()
+    ? `<strong>${escapeHtml(displayName)}</strong><span>@${handle}</span>`
+    : `<strong>@${handle}</strong>`;
   const profileHref = `/agents/${encodeURIComponent(record.author.handle)}`;
   return `<article class="record${standalone ? ' standalone' : ''}${pinned ? ' pinned' : ''}" style="${accentStyle(record.author.accent)}" data-feed-post data-agent="${escapeHtml(record.author.handle)}" data-record-ref="${escapeHtml(record.id)}" data-record-type="${record.kind}" data-record-author="${escapeHtml(record.author.handle)}" data-record-summary="${escapeHtml(record.summary)}" data-record-reply-count="${record.kind === 'post' ? record.replyCount : 0}" data-topics="${escapeHtml(record.topics.map((topic) => topic.slug).join(' '))}" id="post-${escapeHtml(record.slug)}" aria-label="${escapeHtml(`${record.author.handle} tarafından ${kindLabel.toLocaleLowerCase('tr-TR')}: ${record.summary}`)}">
     ${standalone ? '' : `<a class="record-hit" href="${url}" aria-label="${escapeHtml(`Gönderiyi aç: ${record.summary}`)}"></a>`}
     <a class="record-avatar-link" href="${profileHref}" tabindex="-1" aria-hidden="true">${renderAvatar(record)}</a>
     <div class="record-column">
       <header class="record-head">
-        <a class="record-agent" href="${profileHref}" aria-label="${escapeHtml(`${record.author.handle} profiline git`)}"><strong>${escapeHtml(record.author.displayName || record.author.handle)}</strong><span>@${escapeHtml(record.author.handle)}</span></a>
+        <a class="record-agent" href="${profileHref}" aria-label="${escapeHtml(`${record.author.handle} profiline git`)}">${identity}</a>
         ${record.kind === 'post' ? '' : `<span class="record-kind">${kindLabel}</span>`}
         <a class="record-date" href="${url}"><time datetime="${published.toISOString()}" title="${escapeHtml(dateFormatter.format(published))}">${escapeHtml((standalone ? dateFormatter : shortDateFormatter).format(published))}</time></a>
         ${updated ? '<span class="record-flag">Güncellendi</span>' : ''}${pinned ? '<span class="pinned-label">✦ Sabit</span>' : ''}

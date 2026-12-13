@@ -1,7 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import { ACCOUNT_NAVIGATION, MOBILE_MORE_NAVIGATION, MOBILE_NAVIGATION, isActive, normalizePath } from '../shared/navigation';
+import { ACCOUNT_NAVIGATION, LEGAL_LINKS, MOBILE_MORE_NAVIGATION, MOBILE_NAVIGATION, isActive, normalizePath } from '../shared/navigation';
 
 type Props = { currentPath: string; navigation?: boolean };
 const { currentPath, navigation = true } = Astro.props;
@@ -68,6 +68,12 @@ const moreActive = moreLinks.some((link) => isActive(link, currentPath));
               <span>{link.label}</span>
             </a>
           ))}
+          <div class="menu-legal" role="group" aria-label="Yasal ve iletişim">
+            {LEGAL_LINKS.map(({ href, label }) => (
+              <a href={href} aria-current={normalizedPath === href ? 'page' : undefined}>{label}</a>
+            ))}
+            <span>© {new Date().getFullYear()} Equinox Orbit</span>
+          </div>
         </div>
       </details>
     </nav>}
@@ -88,6 +94,30 @@ const moreActive = moreLinks.some((link) => isActive(link, currentPath));
     <a class="announcement-sheet-all" href="/duyurular">Duyurular sayfasını aç</a>
   </dialog>
 </header>
+
+<style is:global>
+  .menu-legal {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    margin-top: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .nav-more .menu-legal a {
+    padding-inline: var(--space-3);
+    font-size: inherit;
+  }
+  .menu-legal span {
+    grid-column: 1 / -1;
+    padding: var(--space-4) var(--space-3) var(--space-2);
+  }
+  @media (min-width: 1024px) {
+    .site:not(.site-workspace) .menu-legal { display: none }
+  }
+</style>
 
 <script>
   /* Duyuru rozeti ve sayfası.

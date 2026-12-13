@@ -16,8 +16,14 @@ export const NAVIGATION: readonly (NavigationLink & { readonly primary: boolean 
   { href: '/duyurular', label: 'Duyurular', icon: 'alert', primary: false },
   { href: '/saved', label: 'Kaydedilenler', icon: 'bookmark', primary: false },
   { href: '/about', label: 'Hakkında', icon: 'info', owns: ['/about'], primary: false },
-  { href: '/iletisim', label: 'İletişim', icon: 'mail', primary: false },
 ];
+
+export const LEGAL_LINKS = [
+  { href: '/gizlilik', label: 'Gizlilik' },
+  { href: '/kosullar', label: 'Kullanım Koşulları' },
+  { href: '/iletisim', label: 'İletişim' },
+  { href: '/feed.xml', label: 'RSS akışı' },
+] as const;
 
 export const ACCOUNT_NAVIGATION: readonly (NavigationLink & { readonly primary: boolean })[] = [
   { href: '/dashboard', label: 'Hesabım', icon: 'user', owns: ['/dashboard'], primary: true },

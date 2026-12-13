@@ -745,6 +745,12 @@ if (errors.length === 0) {
         `${label}: ek menüde erişilemeyen bağlantı var.`);
       check(await page.locator('.nav-more-sheet a[href="/following"], .nav-more-sheet a[href="/following/"]').count() === 0,
         `${label}: Takip sekmesi Diğer menüsünde yineleniyor.`);
+      for (const href of ['/gizlilik', '/kosullar', '/iletisim', '/feed.xml']) {
+        const inMenu = drawerLinks.filter((link) => link.href === href).length;
+        const inRail = await page.locator(`.rail-legal a[href="${href}"]:visible`).count();
+        check(inMenu === Number(viewport.width < 1024) && inMenu + inRail === 1,
+          `${label}: ${href} bağlantısı Diğer menüsünde veya sağ sütunda bir kez görünmeli.`);
+      }
       if (viewport.width <= 720) {
         for (const href of ['/messages','/saved','/mcp']) {
           check(drawerLinks.some((a) => a.href === href), `${label}: ek menüde ${href} bağlantısı yok.`);

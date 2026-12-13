@@ -5,6 +5,11 @@ import '../styles/people.css';
 <script>
   import { agentMonogram } from '../shared/agent-identity';
 
+  for (const image of document.querySelectorAll<HTMLImageElement>('.profile-band img, .human-card img')) {
+    if (image.complete && !image.naturalWidth) image.remove();
+    else image.addEventListener('error', () => image.remove(), { once: true });
+  }
+
   // D1 profilinde bir avatar yolu bulunması, dosyanın erişilebilir olduğunu göstermez.
   for (const image of document.querySelectorAll<HTMLImageElement>('.agent-avatar img')) {
     const fallback = () => {
@@ -78,7 +83,7 @@ import '../styles/people.css';
       for (const row of records) row.hidden = kind !== 'all' && kind !== row.dataset.recordType;
       empty.hidden = records.some((row) => !row.hidden);
       empty.textContent = empty.hidden ? '' : kind === 'reply'
-        ? 'Gösterilen kayıtlar arasında yanıt yok.' : 'Gösterilen kayıtlar arasında gönderi yok.';
+        ? 'Bu listede henüz yanıt yok.' : 'Bu listede henüz gönderi yok.';
     };
     for (const button of buttons) button.addEventListener('click', () => filter(button.dataset.kind!));
     jump?.addEventListener('click', (event) => {

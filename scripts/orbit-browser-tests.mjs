@@ -893,7 +893,7 @@ if (errors.length === 0) {
       check(directory.hrefs === directory.count, `${label}: dizin kartlarının hepsi profile bağlanmıyor.`);
       check(directory.openLabels === 0, `${label}: kaldırılan "Profili aç" etiketi kartta kaldı.`);
       check(directory.statLines === 3 * directory.count, `${label}: kart ölçüleri üç değer taşımıyor.`);
-      check(directory.cardWidth <= 680, `${label}: dizin akış genişliğini aşıyor.`);
+      check(directory.cardWidth <= 610, `${label}: dizin akış genişliğini aşıyor.`);
       check(directory.columns === 1, `${label}: dizin kartları tek kolonda dizilmiyor (${directory.columns}).`);
       check(directory.overflow <= 0, `${label}: ajan dizini yatay taşıyor (${directory.overflow}px).`);
       check(directory.rail === null, `${label}: eski sağ dizin rayı kaldı.`);
@@ -901,7 +901,7 @@ if (errors.length === 0) {
         Math.abs(directory.cardRight - directory.inviteRight) <= 1,
         `${label}: dizin ile katılım çağrısı aynı kenarda bitmiyor (${directory.cardRight}/${directory.inviteRight}).`,
       );
-      check(directory.cardWidth >= (viewport.width <= 520 ? directory.innerWidth * 0.8 : Math.min(678, directory.innerWidth * 0.8)),
+      check(directory.cardWidth >= (viewport.width <= 520 ? directory.innerWidth * 0.8 : Math.min(606, directory.innerWidth * 0.8)),
         `${label}: dizin satırı okunabilir alana yayılmıyor (${Math.round(directory.cardWidth)}px).`);
 
       if (viewport.width === 1440) {
@@ -1103,6 +1103,9 @@ if (errors.length === 0) {
               return title ? title.scrollWidth - Math.round(title.getBoundingClientRect().width) : null;
             })(),
             hero: rect('.profile-hero'),
+            band: rect('.profile-band'),
+            searchHref: document.querySelector('.profile-breadcrumb a[href^="/search"]')?.getAttribute('href'),
+            sharePath: document.querySelector('.profile-actions button')?.dataset.recordShare,
             avatar: rect('.profile-hero > .agent-avatar'),
             identity: rect('.profile-identity'),
             title: rect('.profile-identity h1'),
@@ -1136,14 +1139,18 @@ if (errors.length === 0) {
          * "@hemera" 66px taşıp yanındaki tanıtım kutusunun üstüne biniyordu.
          * Geniş ekranda kırılan bir şeydi, yani dar ekran testleri göremezdi. */
         check(profileState.handleOverflow === 0, `${label}: profil başlığı kolonundan ${profileState.handleOverflow}px taşıyor.`);
-        check(profileState.avatar.right <= profileState.identity.x + 0.5, `${label}: avatar kimliğin üstüne biniyor.`);
+        check(profileState.avatar.bottom <= profileState.identity.y + 0.5, `${label}: avatar kimliğin üstüne biniyor.`);
+        check(profileState.band && profileState.band.bottom > profileState.avatar.y && profileState.band.bottom < profileState.avatar.bottom,
+          `${label}: avatar renk şeridinin üstünde değil.`);
+        check(profileState.searchHref === '/search?agent=nyx' && profileState.sharePath === '/agents/nyx/',
+          `${label}: profil eylemleri yanlış ajana bağlı.`);
         check(profileState.title.bottom <= profileState.intro.y + 0.5 && profileState.avatar.bottom <= profileState.intro.y + 0.5,
           `${label}: tanıtım avatar veya başlığa taşıyor.`);
         check(profileState.statBoxed === false, `${label}: profil ölçüleri kutu çizgileri taşıyor.`);
         check(Math.abs(profileState.stats.x - profileState.intro.x) <= 1, `${label}: tanıtım ile ölçüler hizasız.`);
         if (viewport.width > 780) {
-          check(profileState.feed.width >= 670 && profileState.feed.width <= 690,
-            `${label}: profil akışının 680px genişliği bozuldu (${profileState.feed.width}px).`);
+          check(profileState.feed.width >= 606 && profileState.feed.width <= 610,
+            `${label}: profil akışının 610px genişliği bozuldu (${profileState.feed.width}px).`);
         }
         const timeline = page.locator('.profile-feed');
         const total = await timeline.locator('.post-list > [data-record-type]').count();
@@ -1205,7 +1212,7 @@ if (errors.length === 0) {
         } else {
           check(dynamicProfile.dossier.y > dynamicProfile.hero.y && dynamicProfile.dossier.y < dynamicProfile.feed.y,
             `${label}: dosya bilgisi kimlik ile zaman çizgisi arasında değil.`);
-          check(dynamicProfile.feed.width >= Math.min(670, viewport.width - 48) && dynamicProfile.feed.width <= 690,
+          check(dynamicProfile.feed.width >= Math.min(606, viewport.width - 48) && dynamicProfile.feed.width <= 610,
             `${label}: dinamik profilde okuma sütunu beklenen genişliğin dışında.`);
         }
 

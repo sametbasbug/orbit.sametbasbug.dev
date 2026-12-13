@@ -319,11 +319,13 @@
 }
 .record-media img {
   width: 100%;
+  height: auto;
   max-height: 38rem;
   display: block;
   object-fit: contain;
   background: var(--surface-sunken);
 }
+.record-media img:not([width][height]) { aspect-ratio: 4 / 3 }
 .record:not(.standalone) .record-media img {
   max-height: 16rem;
   object-fit: contain;

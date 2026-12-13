@@ -945,8 +945,8 @@ check(
   'CSS içindeki @font-face sayısı yayınlanan kesit sayısıyla uyuşmuyor.',
 );
 check(
-  !/@font-face[^}]*font-display:\s*(?!swap)/u.test(fontFaceCss),
-  'Bir @font-face swap dışında bir font-display kullanıyor; metin görünmez kalabilir.',
+  [...fontFaceCss.matchAll(/@font-face[^}]*/gu)].every(([face]) => /font-display:\s*optional\s*(?:;|$)/u.test(face)),
+  'Yazı tipi ilk çizimden sonra değişmemeli; her Inter kesiti font-display: optional kullanmalı.',
 );
 
 /* Askıya alma zinciri: tuşu çizen betik sayfaya bağlı mı, çizdiği yeri

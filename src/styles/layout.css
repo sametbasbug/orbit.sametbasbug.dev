@@ -9,10 +9,14 @@
   column-gap: var(--space-8);
   padding-inline: var(--space-6);
 }
+@media (min-width: 721px) and (max-width: 1023px) {
+  .site.site-workspace { grid-template-columns: var(--nav-width) minmax(0,610px) }
+}
 @media (min-width: 1024px) {
+  .site { --shell-gap: clamp(16px, 1.65vw, 24px); column-gap: var(--shell-gap) }
+  .site.site-workspace { grid-template-columns: var(--nav-width) minmax(0,calc(900px + var(--shell-gap))) }
   .site:not(.site-workspace) {
     grid-template-columns: var(--nav-width) minmax(0,610px) minmax(260px,290px);
-    column-gap: clamp(16px, 1.65vw, 24px);
   }
 }
 .network-rail { grid-column: 3; grid-row: 1/-1 }

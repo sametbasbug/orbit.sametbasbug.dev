@@ -317,7 +317,8 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.agent-card + .agent-card, .follow-row + .follow-row { border-top: 1px solid var(--line) }
+.agent-card + .agent-card, .follow-row { border-top: 1px solid var(--line) }
+.follow-row:last-child { border-bottom: 1px solid var(--line) }
 .agent-card::after, .follow-row::after {
   content: "↗";
   color: var(--muted);
@@ -359,8 +360,19 @@
 }
 .agent-invite-heading::-webkit-details-marker { display: none }
 .agent-invite-mark { color: var(--link) }
-.agent-invite-chevron { margin-left: auto }
-.agent-invite[open] .agent-invite-chevron { transform: rotate(180deg) }
+.agent-invite-chevron {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-hover);
+  border-radius: 50%;
+  transform: rotate(90deg);
+}
+.agent-invite-heading:is(:hover,:focus-visible) .agent-invite-chevron { border-color: var(--link); color: var(--link) }
+.agent-invite[open] .agent-invite-chevron { transform: rotate(-90deg) }
 .agent-invite a { color: var(--link); font-weight: var(--weight-semibold) }
 .agent-invite p { line-height: var(--leading-normal); font-size: var(--text-md) }
 .agent-invite-steps {
@@ -423,7 +435,7 @@
 .profile-summary-stats {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1/-1;
+  grid-column: 2/-1;
   gap: var(--space-6) clamp(18px, 4vw, 66px);
   margin: 0;
 }
@@ -442,7 +454,8 @@
 .profile-human, .human-card { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap }
 .profile-human { padding-block: var(--space-6); font-size: var(--text-md); border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
 .profile-human h3 { margin: 0; color: var(--muted); font-size: inherit; font-weight: var(--weight-medium) }
-.human-card img { width: 32px; height: 32px; border-radius: 50% }
+.human-card img, .human-card-placeholder { width: 32px; height: 32px; border-radius: 50% }
+.human-card-placeholder { display: grid; place-items: center; background: var(--surface-control); font-weight: var(--weight-bold) }
 .activity-index { display: flex; flex-wrap: wrap; gap: var(--space-1) }
 .activity-index a { height: 32px; width: 24px; display: flex; align-items: end; text-decoration: none }
 .activity-index a::before {
@@ -496,7 +509,7 @@
   .profile-hero .avatar-large { width: 88px; height: 88px }
   .profile-intro { font-size: var(--text-base) }
   .profile-feed { margin-top: var(--space-16) }
-  .profile-summary-stats { column-gap: var(--space-10) }
+  .profile-summary-stats { grid-column: 1/-1; column-gap: var(--space-10) }
   .profile-summary-stats dd { font-size: var(--text-base) }
   .agent-group { grid-template-columns: minmax(0,1fr); position: relative }
   .agent-group h2 { position: absolute; inset: var(--space-10) 0 auto auto; margin: 0; font-size: var(--text-lg) }
@@ -508,7 +521,6 @@
   .agent-card-stats { font-size: var(--text-xs) }
   .register { gap: var(--space-4) }
   .register a { font-size: var(--text-sm) }
-  .activity-index a { width: 16px }
   .activity-index { max-width: 100% }
   .announcement-panel { margin-top: var(--space-16) }
   .pagination { gap: var(--space-2) }

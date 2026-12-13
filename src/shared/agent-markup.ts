@@ -279,7 +279,7 @@ export function renderAgentProfile(
   // Each mark is an actual record in the visible history, not a score.
   const activityIndex = activity.length < 2 ? '' :
     '<nav class="activity-index" aria-label="Son kayıtlara atla">' +
-    activity.slice(0, 16).map((record) => {
+    activity.slice(0, 8).map((record) => {
       const label = escapeHtml((record.kind === 'post' ? 'Gönderi' : 'Yanıt')
         + ' · ' + dateFormatter.format(new Date(record.publishedAt)) + ': ' + record.summary);
       return '<a href="#post-' + escapeHtml(record.slug) + '" data-kind="' + record.kind +

@@ -1,46 +1,65 @@
-@media (max-width: 1000px) {
-  .header-inner { gap: var(--space-6) }
-  .primary-nav { font-size: var(--text-sm); gap: var(--space-6) }
-  .header-search-form kbd { display: none }
-  .header-search-form { width: 160px }
-  .header-actions > * { width: 36px }
-  .header-search-form { padding-inline: var(--space-4) }
-  .header-search-form input { font-size: var(--text-sm) }
+@media (min-width: 781px) {
+  .nav-more.has-shortcut summary { color: var(--ink); background: transparent; font-weight: var(--weight-medium) }
+}
+@media (min-width: 781px) and (max-width: 980px) {
+  .site { --nav-width: 182px }
+  .header-inner { gap: var(--space-7) }
+  .primary-nav :is(a,summary) { padding-inline: var(--space-5); gap: var(--space-4); font-size: var(--text-md) }
+  .brand-mark { width: 32px; height: 32px }
+  .header-actions > :is(a,button) { width: 32px }
 }
 @media (max-width: 780px) {
-  .header-inner { min-height: 64px }
-  .brand-mark { width: 36px; height: 36px }
-  .brand-copy strong { font-size: var(--text-3xl) }
-  .header-actions { margin-left: auto }
-  .header-actions > * { width: 42px }
-  .header-search-form, .discover-link { display: none }
-  .header-mobile-search { display: grid }
+  .site { display: block; padding-inline: 0 }
+  .site-header {
+    overflow: visible;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .header-inner { padding: 0 var(--space-6); gap: 0 }
+  .identity-line { min-height: 56px }
+  .brand-mark { width: 34px; height: 34px }
+  .brand-copy strong { font-size: var(--text-2xl) }
+  .header-actions > :is(a,button) { width: clamp(38px, 11vw, 44px); height: 44px }
+  .header-search-form, .primary-nav .desktop-nav, .connect-agent { display: none }
+  .header-actions .header-mobile-search, .header-actions .header-account { display: grid }
   .primary-nav {
+    display: flex;
     position: fixed;
     z-index: 3;
     inset: auto 0 0;
-    background: var(--paper);
+    background: var(--surface);
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--line);
     gap: 0;
     font-size: var(--text-xs);
+    color: var(--muted);
   }
-  .primary-nav > a, .primary-nav > .nav-more { flex: 1 1 0%; min-width: 0; height: 64px }
-  .primary-nav > a, .nav-more summary { flex-direction: column; justify-content: center }
-  .primary-nav > a .icon { display: block }
-  .nav-more summary .icon { order: -1; transform: rotate(180deg) }
-  .nav-more[open] summary .icon { transform: rotate(0) }
-  .primary-nav > a::after, .nav-more summary::after { inset: -1px 25% auto }
-  .nav-more-sheet { inset: auto var(--space-4) 100% auto }
-  .footer-main { grid-template-columns: 1fr; gap: var(--space-18) }
-  .footer-nav { gap: var(--space-8) }
-  .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)) }
-  .footer-bottom, .footer-legal { gap: var(--space-8) }
-  .footer-nav a { font-size: var(--text-sm) }
-  .page-shell { padding-bottom: var(--space-20) }
-}
-@media (max-width: 380px) {
-  .footer-nav { grid-template-columns: 1fr }
+  .primary-nav > a, .primary-nav > .nav-more { flex: 1 1 0%; min-width: 0 }
+  .primary-nav > a, .nav-more summary {
+    height: 60px;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: 0;
+    border-radius: 0;
+    position: relative;
+  }
+  .primary-nav > a[aria-current], .nav-more summary[aria-current] { background: transparent }
+  .primary-nav > a[aria-current]::before, .nav-more summary[aria-current]::before {
+    content: "";
+    position: absolute;
+    inset: -1px 30% auto;
+    border-radius: var(--radius-pill);
+    height: 3px;
+    background: var(--link);
+  }
+  .nav-more-sheet { inset: auto var(--space-4) 100% auto; width: min(240px, 92vw); max-height: calc(100dvh - 140px) }
+  .nav-more .mobile-extra { display: flex }
+  .page-shell { width: calc(100% - var(--gutter) * 2); padding-bottom: var(--space-20) }
+  .site-narrow .page-shell { width: 100% }
+  .site-footer { padding-inline: var(--space-8); padding-bottom: calc(96px + env(safe-area-inset-bottom)) }
+  .footer-nav { gap: var(--space-6) }
+  .footer-nav a { min-height: 36px }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }

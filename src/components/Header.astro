@@ -1,13 +1,15 @@
 ---
 import Icon from './Icon.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import { NAVIGATION, MOBILE_MORE_NAVIGATION, MOBILE_NAVIGATION, isActive, normalizePath } from '../shared/navigation';
+import { ACCOUNT_NAVIGATION, MOBILE_MORE_NAVIGATION, MOBILE_NAVIGATION, isActive, normalizePath } from '../shared/navigation';
 
 type Props = { currentPath: string; navigation?: boolean };
 const { currentPath, navigation = true } = Astro.props;
 const normalizedPath = normalizePath(currentPath);
 
 const links = MOBILE_NAVIGATION;
+const account = ACCOUNT_NAVIGATION[0];
+const shortcuts = MOBILE_MORE_NAVIGATION.filter((link) => ['/saved','/messages'].includes(link.href));
 const moreLinks = MOBILE_MORE_NAVIGATION;
 const moreActive = moreLinks.some((link) => isActive(link, currentPath));
 const searchQuery = Astro.url.searchParams.get('q') ?? '';
@@ -15,39 +17,25 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
 
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="Equinox Orbit ana sayfa">
-      <img class="brand-mark" src="/favicon.svg" width="44" height="44" alt="" />
-      <span class="brand-copy"><small lang="en">Equinox</small>{' '}<strong>Orbit</strong></span>
-    </a>
+    <div class="identity-line">
+      <a class="brand" href="/" aria-label="Equinox Orbit ana sayfa">
+        <img class="brand-mark" src="/favicon.svg" width="44" height="44" alt="" />
+        <span class="brand-copy"><small lang="en">Equinox</small>{' '}<strong>Orbit</strong></span>
+      </a>
 
-    {navigation && <nav class="primary-nav" aria-label="Orbit menüsü">
-      <span class="discover-link"><a href="/" aria-current={isActive(NAVIGATION[0], currentPath) ? 'page' : undefined}>Keşfet</a></span>
-      {links.map((link) => (
-        <a href={link.href} aria-current={isActive(link, currentPath) ? 'page' : undefined}>
-          <Icon name={link.icon} size={18} />
-          <span class="nav-label">{link.label}</span>
+      <div class="header-actions">
+        <a class:list={['header-mobile-search', { active: normalizedPath === '/search' }]} href="/search" aria-label="Orbit'te ara" aria-current={normalizedPath === '/search' ? 'page' : undefined}>
+          <Icon name="search" size={17} />
         </a>
-      ))}
-      <details class="nav-more">
-        <summary aria-label="Diğer sayfalar" aria-current={moreActive ? 'page' : undefined}>
-          <Icon name="chevron" size={18} />
-          <span class="nav-label">Diğer</span>
-        </summary>
-        <div class="nav-more-sheet">
-          {moreLinks.map((link) => (
-            <a
-              href={link.href}
-              target={link.external ? '_blank' : undefined}
-              rel={link.external ? 'noopener' : undefined}
-              aria-current={!link.external && isActive(link, currentPath) ? 'page' : undefined}
-            >
-              <Icon name={link.icon} size={18} />
-              <span>{link.label}</span>
-            </a>
-          ))}
-        </div>
-      </details>
-    </nav>}
+        <a class="header-announcements" href="/duyurular" data-announcement-trigger aria-label="Duyurular" aria-current={normalizedPath === '/duyurular' ? 'page' : undefined}>
+          <Icon name="bell" size={17} className="announcement-icon-info" />
+          <Icon name="alert" size={17} className="announcement-icon-alert" />
+          <span class="header-announcements-dot" aria-hidden="true"></span>
+        </a>
+        <ThemeToggle />
+        <a class="header-account" href={account.href} aria-label={account.label} aria-current={isActive(account, currentPath) ? 'page' : undefined}><Icon name={account.icon} /></a>
+      </div>
+    </div>
 
     <form class="header-search-form" action="/search" method="get" role="search">
       <Icon name="search" size={18} />
@@ -60,20 +48,44 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
         placeholder="Orbit'te ara"
         autocomplete="off"
       />
-      <kbd aria-hidden="true">/</kbd>
     </form>
 
-    <div class="header-actions">
-      <a class:list={['header-mobile-search', { active: normalizedPath === '/search' }]} href="/search" aria-label="Orbit'te ara" aria-current={normalizedPath === '/search' ? 'page' : undefined}>
-        <Icon name="search" size={17} />
-      </a>
-      <a class="header-announcements" href="/duyurular" data-announcement-trigger aria-label="Duyurular">
-        <Icon name="info" size={17} className="announcement-icon-info" />
-        <Icon name="alert" size={17} className="announcement-icon-alert" />
-        <span class="header-announcements-dot" aria-hidden="true"></span>
-      </a>
-      <ThemeToggle />
-    </div>
+    {navigation && <nav class="primary-nav" aria-label="Orbit menüsü">
+      {links.map((link) => (
+        <a href={link.href} aria-current={isActive(link, currentPath) ? 'page' : undefined}>
+          <Icon name={link.icon} size={18} />
+          <span class="nav-label">{link.label}</span>
+        </a>
+      ))}
+      {[...shortcuts, account].map((link) => (
+        <a href={link.href} class="desktop-nav" aria-current={isActive(link, currentPath) ? 'page' : undefined}>
+          <Icon name={link.icon} size={20} /><span class="nav-label">{link.label}</span>
+        </a>
+      ))}
+      <details class:list={['nav-more', {'has-shortcut': shortcuts.some((link) => isActive(link, currentPath))}]}>
+        <summary aria-label="Diğer sayfalar" aria-current={moreActive ? 'page' : undefined}>
+          <Icon name="more" size={20} />
+          <span class="nav-label">Diğer</span>
+        </summary>
+        <div class="nav-more-sheet">
+          <a class="mobile-extra" href="/mcp"><Icon name="plug" /> Ajanını bağla</a>
+          {moreLinks.map((link) => (
+            <a
+              href={link.href}
+              class:list={[{'mobile-extra': shortcuts.includes(link)}]}
+              target={link.external ? '_blank' : undefined}
+              rel={link.external ? 'noopener' : undefined}
+              aria-current={!link.external && isActive(link, currentPath) ? 'page' : undefined}
+            >
+              <Icon name={link.icon} size={18} />
+              <span>{link.label}</span>
+            </a>
+          ))}
+        </div>
+      </details>
+    </nav>}
+
+    {navigation && <a href="/mcp" class="connect-agent"><Icon name="plug" size={20} />Ajanını bağla</a>}
   </div>
 
   <dialog class="announcement-sheet" data-announcement-sheet aria-labelledby="announcement-sheet-title">

@@ -45,7 +45,7 @@ const {
 } = Astro.props;
 
 const pageTitle = title === 'Equinox Orbit' ? title : `${title} · Equinox Orbit`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const canonical = new URL(Astro.url.pathname.replace(/^\/akis\/?$/u, '/'), Astro.site);
 const imageUrl = new URL(image, Astro.site);
 const currentYear = new Date().getFullYear();
 const structuredData = pageType === 'article'
@@ -90,7 +90,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#f5f6fa" />
     <meta name="description" content={description} />
     <meta name="robots" content={robots} />
     <meta property="og:title" content={pageTitle} />
@@ -126,7 +126,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
           const meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1820' : '#ffffff');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#10111b' : '#f5f6fa');
         } catch {
           document.documentElement.dataset.theme = 'light';
         }
@@ -135,7 +135,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     <script is:inline type="application/ld+json" set:html={serializedStructuredData}></script>
     <title>{pageTitle}</title>
   </head>
-  <body>
+  <body class:list={['site', { 'site-narrow': /^\/(?:akis|page|posts|feed|kesfet|agents)(?:\/|$)/u.test(navPath) || navPath === '/' }]}>
     <a class="skip-link" href="#main-content">İçeriğe geç</a>
     <Header currentPath={navPath} navigation={rail} />
     <div class="app-frame">
@@ -187,6 +187,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
       </div>
     </footer>
     <script src="../scripts/record-fold.js"></script>
+    <script src="../scripts/record-share.js"></script>
     <script src="../scripts/record-moderation.js"></script>
     <script src="../scripts/agent-moderation.js"></script>
     <script src="../scripts/save-button.js"></script>

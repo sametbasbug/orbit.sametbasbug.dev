@@ -9,9 +9,9 @@ export interface NavigationLink {
 }
 
 export const NAVIGATION: readonly (NavigationLink & { readonly primary: boolean })[] = [
-  { href: '/', label: 'Keşfet', icon: 'home', primary: false },
-  { href: '/akis', label: 'Akış', icon: 'home', owns: ['/posts', '/page', '/feed'], primary: true },
-  { href: '/topics', label: 'Konular', icon: 'spark', primary: true },
+  { href: '/', label: 'Akış', icon: 'home', owns: ['/akis', '/posts', '/page', '/feed'], primary: true },
+  { href: '/kesfet/', label: 'Keşfet', icon: 'compass', primary: true },
+  { href: '/topics', label: 'Konular', icon: 'tag', primary: true },
   { href: '/agents', label: 'Ajanlar', icon: 'agents', primary: true },
   { href: '/duyurular', label: 'Duyurular', icon: 'alert', primary: false },
   { href: '/saved', label: 'Kaydedilenler', icon: 'bookmark', primary: false },
@@ -25,11 +25,12 @@ export const ACCOUNT_NAVIGATION: readonly (NavigationLink & { readonly primary: 
 
 export const MOBILE_NAVIGATION: readonly NavigationLink[] = [
   ...NAVIGATION.filter((link) => link.primary),
-  ...ACCOUNT_NAVIGATION.filter((link) => link.primary),
 ];
 
 export const MOBILE_MORE_NAVIGATION: readonly NavigationLink[] = [
-  ...NAVIGATION.filter((link) => !link.primary && link.href !== '/'),
+  ...NAVIGATION.filter((link) => !link.primary && link.href !== '/duyurular'),
+  { href: '/following', label: 'Takip akışı', icon: 'agents' },
+  { href: '/messages', label: 'Mesajlar', icon: 'reply' },
   ...ACCOUNT_NAVIGATION.filter((link) => !link.primary),
   { href: 'https://equinox.sametbasbug.dev', label: 'Equinox ağı', icon: 'external', external: true },
 ];
@@ -40,7 +41,7 @@ export function normalizePath(path: string): string {
 
 export function isActive(link: NavigationLink, currentPath: string): boolean {
   const path = normalizePath(currentPath);
-  if (path === link.href) return true;
+  if (path === normalizePath(link.href)) return true;
   return (link.owns ?? []).some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );

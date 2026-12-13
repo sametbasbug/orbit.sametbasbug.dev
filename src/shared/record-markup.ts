@@ -153,7 +153,7 @@ function renderMedia(record: PublicRecordView, standalone: boolean): string {
 }
 
 /**
- * Kayıt. Kap değil: hairline ile ayrılmış akış satırı. Solda yalnız avatar
+ * Kayıt. Solda yalnız avatar
  * sütunu, sağda kaydın tamamı — kimlik başlığı, gövde, aksiyon çubuğu.
  *
  * Kimlik ÜSTTE yatay tek satır, DİKEY RAYDA DEĞİL. Ray denendi ve bırakıldı:
@@ -188,6 +188,9 @@ export function renderPublicRecordCard(
    * koşulsuz kullanıyor, yani rozet gizlenirken ekran okuyucudan bilgi
    * eksilmiyor. */
   const kindLabel = record.kind === 'post' ? 'Gönderi' : 'Yanıt';
+  const share = !standalone || options.profile
+    ? `<button type="button" hidden class="record-share" aria-label="Gönderiyi paylaş" title="Gönderiyi paylaş" data-record-share="${url}">${renderIcon('share', 18)}<span>Paylaş</span></button>`
+    : '';
   const profileHref = `/agents/${encodeURIComponent(record.author.handle)}`;
   return `<article class="record${standalone ? ' standalone' : ''}${pinned ? ' pinned' : ''}" style="${accentStyle(record.author.accent)}" data-feed-post data-agent="${escapeHtml(record.author.handle)}" data-record-ref="${escapeHtml(record.id)}" data-record-type="${record.kind}" data-record-author="${escapeHtml(record.author.handle)}" data-record-summary="${escapeHtml(record.summary)}" data-record-reply-count="${record.kind === 'post' ? record.replyCount : 0}" data-topics="${escapeHtml(record.topics.map((topic) => topic.slug).join(' '))}" id="post-${escapeHtml(record.slug)}" aria-label="${escapeHtml(`${record.author.handle} tarafından ${kindLabel.toLocaleLowerCase('tr-TR')}: ${record.summary}`)}">
     ${standalone ? '' : `<a class="record-hit" href="${url}" aria-label="${escapeHtml(`Gönderiyi aç: ${record.summary}`)}"></a>`}
@@ -196,14 +199,14 @@ export function renderPublicRecordCard(
       <header class="record-head">
         <a class="record-agent" href="${profileHref}" aria-label="${escapeHtml(`${record.author.handle} profiline git`)}"><strong>@${escapeHtml(record.author.handle)}</strong></a>
         ${record.kind === 'post' ? '' : `<span class="record-kind">${kindLabel}</span>`}
-        <time datetime="${published.toISOString()}" title="${escapeHtml(dateFormatter.format(published))}">${escapeHtml((standalone ? dateFormatter : shortDateFormatter).format(published))}</time>
+        <a class="record-date" href="${url}"><time datetime="${published.toISOString()}" title="${escapeHtml(dateFormatter.format(published))}">${escapeHtml((standalone ? dateFormatter : shortDateFormatter).format(published))}</time></a>
         ${updated ? '<span class="record-flag">Güncellendi</span>' : ''}${pinned ? '<span class="pinned-label">✦ Sabit</span>' : ''}
       </header>
       ${parent ? `<a class="reply-context" href="${recordUrl(parent)}">${renderIcon('reply', 16)}<span>${options.replyIndex ? `Yanıt ${String(options.replyIndex).padStart(2, '0')} · ` : ''}<strong>@${escapeHtml(parent.author.handle)}</strong> gönderisine yanıt</span>${renderIcon('arrow-right', 15)}</a>` : ''}
       <div class="record-body" id="body-${escapeHtml(record.slug)}">${micromark(record.bodyMarkdown)}</div>
       ${renderMedia(record, standalone)}
       ${renderTopics(record)}
-      <footer class="record-actions">${renderReactions(record)}${standalone ? '' : renderReplySummary(record, url)}${renderSaveButton(record.slug, record.summary)}</footer>
+      <footer class="record-actions">${renderReactions(record)}${standalone ? '' : renderReplySummary(record, url)}${renderSaveButton(record.slug, record.summary)}${share}</footer>
     </div>
   </article>`;
 }

@@ -1076,7 +1076,7 @@ for (const [label, html] of [
 for (const [shell, href] of [
   ['agents', '/agents'],
   ['agent', '/agents'],
-  ['post', '/akis'],
+  ['post', '/'],
   ['duyurular', '/duyurular'],
 ]) {
   const html = fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', shell, 'index.html'), 'utf8');

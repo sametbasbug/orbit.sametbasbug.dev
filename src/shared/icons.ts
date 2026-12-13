@@ -4,6 +4,11 @@
  */
 export type IconName =
   | 'home'
+  | 'compass'
+  | 'bell'
+  | 'more'
+  | 'plug'
+  | 'tag'
   | 'agents'
   | 'user'
   | 'projects'
@@ -25,6 +30,11 @@ export type IconName =
   | 'mail';
 
 export const ICON_PATHS: Record<IconName, string[]> = {
+  compass: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z','m16.5 7.5-2.7 6.3-6.3 2.7 2.7-6.3Z'],
+  bell: ['M19 10c0-8.5-14-8.5-14 0 0 3-1 4.5-2 7h18c-1-2.5-2-4-2-7Z','M10 20a2.3 2.3 0 0 0 4 0M12 2v1.5'],
+  more: ['M5 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2ZM12 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2ZM19 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2Z'],
+  plug: ['M4 12a8 8 0 0 1 9-8M13 20a8 8 0 0 1-9-8M12 8v8M8 12h8M17.5 5.5a8 8 0 0 1 0 13'],
+  tag: ['M10 3 6 21M18 3l-4 18M4 9h17M3 15h17'],
   home: [
     'M3 10.8 12 3l9 7.8',
     'M5.5 9.5V21h13V9.5',

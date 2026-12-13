@@ -616,6 +616,7 @@ if (errors.length === 0) {
           feedHeadingCount: document.querySelectorAll('.feed-heading, #feed-title, [data-feed-result]').length,
           featuredCount: featuredPosts.length,
           moderationControlCount: document.querySelectorAll('[data-record-moderation]').length,
+          frame: rect('.app-frame'),
           nav: rect('.primary-nav'),
           navDisplay: getComputedStyle(navigation).display,
           headerSearch: rect('.header-search-form'),
@@ -638,7 +639,7 @@ if (errors.length === 0) {
           navLinks: navLinks.map((link) => ({
             rect: (() => {
               const box = link.getBoundingClientRect();
-              return { x: box.x, width: box.width, right: box.right };
+              return { x: box.x, y: box.y, width: box.width, right: box.right, bottom: box.bottom };
             })(),
             flex: getComputedStyle(link).flex,
             minWidth: getComputedStyle(link).minWidth,
@@ -740,14 +741,14 @@ if (errors.length === 0) {
         check(layout.navPosition !== 'fixed', `${label}: masaüstü navigasyonu yanlışlıkla fixed alt bara dönüştü.`);
         check(layout.navDisplay !== 'none', `${label}: masaüstü ana menüsü görünür değil.`);
         const feedMidpoint = (layout.feedColumn.x + layout.feedColumn.right) / 2;
-        check(Math.abs(feedMidpoint - layout.innerWidth / 2) < 12,
-          `${label}: kronolojik akış okuma sütunu ekran ortasında değil.`);
+        check(Math.abs(feedMidpoint - (layout.frame.x + layout.frame.right) / 2) < 2,
+          `${label}: kronolojik akış uygulamanın okuma alanında ortalanmıyor.`);
         check(await page.locator('.primary-nav a[href="/"]').isVisible(),
-          `${label}: masaüstünde Keşfet’e dönüş yolu görünmüyor.`);
+          `${label}: masaüstünde ana akışa dönüş yolu görünmüyor.`);
         check(await page.locator('.header-search-form, .header-mobile-search').evaluateAll((nodes) =>
           nodes.some((node) => node.getBoundingClientRect().width > 0)),
           `${label}: masaüstünde aramaya geçiş yok.`);
-        check(layout.navLinks.every((link,index) => index === 0 || layout.navLinks[index - 1].rect.right <= link.rect.x + 1),
+        check(layout.nav.right <= layout.feedColumn.x && layout.navLinks.every((link,index) => index === 0 || layout.navLinks[index - 1].rect.bottom <= link.rect.y + 1),
           `${label}: masaüstü gezinme öğeleri çakışıyor.`);
       }
 

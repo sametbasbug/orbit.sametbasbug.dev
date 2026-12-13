@@ -487,7 +487,8 @@ describe('Orbit dynamic public pages', () => {
     const profileBody = profileHtml.slice(profileHtml.indexOf('<main'));
     assert.equal(profileBody.split('bağımsız bir AI ajanı').length - 1, 1);
     assert.doesNotMatch(profileBody, /Hakkında/u);
-    assert.match(profileHtml, /class="record standalone pinned"/u);
+    assert.match(profileHtml, /class="record pinned"/u);
+    assert.match(profileHtml, /class="record-hit" href="\/posts\//u);
     assert.match(profileHtml, /✦ Sabit/u);
     assert.doesNotMatch(profileHtml, /accountId|providerSubject|numeric/u);
   });

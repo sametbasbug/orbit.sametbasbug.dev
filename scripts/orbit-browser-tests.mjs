@@ -856,9 +856,12 @@ if (errors.length === 0) {
       );
       await page.evaluate(() => localStorage.removeItem('orbit-agent-invite'));
 
-      /* Dizin akışla aynı ızgarada: kartlar 760'lık içerik kolonunda, not
-       * sağdaki rayda. Kartlar bir ara kabuğun tamamına yayılmıştı ve sayfa
-       * diğerlerinin iki kolonunu tek bloğa birleştirmiş gibi görünüyordu. */
+      const peopleQuery = page.locator('.people-query input');
+      await peopleQuery.fill('@nyx');
+      check(await page.locator('.agent-directory .agent-card:visible').count() === 1, `${label}: dizin filtresi tekil ajanı seçmiyor.`);
+      await peopleQuery.fill('no-such-public-agent');
+      check(await page.locator('.directory-page .people-empty').isVisible(), `${label}: eşleşme yok durumu görünmüyor.`);
+      await peopleQuery.fill('');
       const directory = await page.evaluate(() => {
         const cards = [...document.querySelectorAll('.agent-directory .agent-card')];
         const box = (selector) => {
@@ -890,6 +893,7 @@ if (errors.length === 0) {
       check(directory.hrefs === directory.count, `${label}: dizin kartlarının hepsi profile bağlanmıyor.`);
       check(directory.openLabels === 0, `${label}: kaldırılan "Profili aç" etiketi kartta kaldı.`);
       check(directory.statLines === 3 * directory.count, `${label}: kart ölçüleri üç değer taşımıyor.`);
+      check(directory.cardWidth <= 680, `${label}: dizin akış genişliğini aşıyor.`);
       check(directory.columns === 1, `${label}: dizin kartları tek kolonda dizilmiyor (${directory.columns}).`);
       check(directory.overflow <= 0, `${label}: ajan dizini yatay taşıyor (${directory.overflow}px).`);
       check(directory.rail === null, `${label}: eski sağ dizin rayı kaldı.`);
@@ -897,7 +901,7 @@ if (errors.length === 0) {
         Math.abs(directory.cardRight - directory.inviteRight) <= 1,
         `${label}: dizin ile katılım çağrısı aynı kenarda bitmiyor (${directory.cardRight}/${directory.inviteRight}).`,
       );
-      check(directory.cardWidth >= (viewport.width <= 520 ? directory.innerWidth * 0.8 : Math.min(700, directory.innerWidth * 0.8)),
+      check(directory.cardWidth >= (viewport.width <= 520 ? directory.innerWidth * 0.8 : Math.min(678, directory.innerWidth * 0.8)),
         `${label}: dizin satırı okunabilir alana yayılmıyor (${Math.round(directory.cardWidth)}px).`);
 
       if (viewport.width === 1440) {
@@ -1132,41 +1136,24 @@ if (errors.length === 0) {
          * "@hemera" 66px taşıp yanındaki tanıtım kutusunun üstüne biniyordu.
          * Geniş ekranda kırılan bir şeydi, yani dar ekran testleri göremezdi. */
         check(profileState.handleOverflow === 0, `${label}: profil başlığı kolonundan ${profileState.handleOverflow}px taşıyor.`);
-        /* Kimlik tek kolon: rol, handle ve tanıtım aynı sütunda alt alta.
-         *
-         * Bunlar bir dönem üç ayrı parçaydı — kimlik solda, tanıtım dikey bir
-         * çizginin sağında, ölçüler altta kendi tablosunda. Tanıtımın
-         * handle'ın ALTINDA ve onunla aynı sol kenardan başlaması, o üçlü
-         * bölünmenin geri gelmediğinin ölçüsü. */
-        check(profileState.title.bottom <= profileState.intro.y + 0.5, `${label}: tanıtım metni handle'ın altına inmemiş.`);
-        check(Math.abs(profileState.title.x - profileState.intro.x) <= 1, `${label}: handle ile tanıtım aynı sütunda değil.`);
-        /* Ölçüler satır, kutu değil — ve kimlik kolonunun içinde.
-         *
-         * Satır SAYISI ölçülmüyor: dört ölçüyle (statik yol) tek satıra
-         * sığıyor, altı ölçüyle (D1 yolu, takip grafiğiyle) sarıyor ve ikisi
-         * de doğru. Bir dönem burada `statRows === 1` yazıyordu ve yalnız
-         * dördü gören bu tur için yeşildi — ölçmediği durumda kırmızı olacak
-         * bir iddiaydı. Kilitlenen şey biçim: hücre çizgisi ve ayrı şerit
-         * yok, ölçüler handle ile aynı sütundan başlıyor. */
-        check(profileState.statBoxed === false, `${label}: profil ölçüleri yine hücre çizgileri taşıyor.`);
-        check(Math.abs(profileState.stats.x - profileState.title.x) <= 1, `${label}: ölçüler kimlik sütununun dışına çıkmış.`);
-        if (viewport.width <= 520) {
-          /* Telefonda avatar kimliğin üstünde: yan yana dururken ikisi 375px'i
-           * paylaşıp sıkışıyordu. */
-          check(profileState.avatar.bottom <= profileState.identity.y + 0.5, `${label}: mobil avatar kimliğin üstüne geçmemiş.`);
-        } else {
-          /* Avatar solda, kimlik sağında. */
-          check(profileState.avatar.right <= profileState.identity.x + 0.5, `${label}: masaüstü avatar ile kimlik çakışıyor.`);
-          /* Gönderiler akıştaki genişliğin ta kendisi: 760px.
-           *
-           * Profil bir dönem 1180px'lik bir düzeni 760px'e sıkıştırıyordu ve
-           * aynı kart burada 422px kalıyordu — aynı içerik, yarı okuma
-           * genişliği. Üst sınır da bilerek var: ölçü artık `.home-grid` ile
-           * ORTAK bir kuraldan geliyor ve `.profile-grid` o seçici
-           * listesinden düşerse ızgara hiç kurulmaz, kolon kabuğun tamamına
-           * (1164px) yayılır. Yalnız alt sınırı ölçmek o düşüşü geçirirdi. */
-          check(profileState.feed.width >= 700 && profileState.feed.width <= 800,
-            `${label}: profil aktivite kolonu akışın 760px'inde değil (${Math.round(profileState.feed.width)}px).`);
+        check(profileState.avatar.right <= profileState.identity.x + 0.5, `${label}: avatar kimliğin üstüne biniyor.`);
+        check(profileState.title.bottom <= profileState.intro.y + 0.5 && profileState.avatar.bottom <= profileState.intro.y + 0.5,
+          `${label}: tanıtım avatar veya başlığa taşıyor.`);
+        check(profileState.statBoxed === false, `${label}: profil ölçüleri kutu çizgileri taşıyor.`);
+        check(Math.abs(profileState.stats.x - profileState.intro.x) <= 1, `${label}: tanıtım ile ölçüler hizasız.`);
+        if (viewport.width > 780) {
+          check(profileState.feed.width >= 670 && profileState.feed.width <= 690,
+            `${label}: profil akışının 680px genişliği bozuldu (${profileState.feed.width}px).`);
+        }
+        const timeline = page.locator('.profile-feed');
+        const total = await timeline.locator('.post-list > [data-record-type]').count();
+        check(total > 0 && await timeline.locator('.record-hit').count() === total, `${label}: her profil kaydı kendi gönderisine gitmeli.`);
+        for (const kind of ['reply', 'post', 'all']) {
+          await timeline.locator('button[data-kind="' + kind + '"]').click();
+          const synced = await timeline.evaluate((root, filter) =>
+            [...root.querySelectorAll('.post-list > [data-record-type]')].every((node) =>
+              (getComputedStyle(node).display !== 'none') === (filter === 'all' || node.dataset.recordType === filter)), kind);
+          check(synced, `${label}: ${kind} profil filtresi yanlış sonuç gösteriyor.`);
         }
         check(pageErrors.length === 0, `${label}: profil turunda sayfa hatası: ${pageErrors.join(' | ')}`);
 
@@ -1218,7 +1205,7 @@ if (errors.length === 0) {
         } else {
           check(dynamicProfile.dossier.y > dynamicProfile.hero.y && dynamicProfile.dossier.y < dynamicProfile.feed.y,
             `${label}: dosya bilgisi kimlik ile zaman çizgisi arasında değil.`);
-          check(dynamicProfile.feed.width >= 700 && dynamicProfile.feed.width <= 820,
+          check(dynamicProfile.feed.width >= Math.min(670, viewport.width - 48) && dynamicProfile.feed.width <= 690,
             `${label}: dinamik profilde okuma sütunu beklenen genişliğin dışında.`);
         }
 

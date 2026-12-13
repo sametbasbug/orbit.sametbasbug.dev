@@ -56,9 +56,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <script src="../../scripts/mcp-avatar-upload.js"></script>
 
 <style is:inline>
-  .avatar-upload-card { display: grid; grid-template-columns: minmax(0,1fr); max-width: 36rem; margin-inline: auto; gap: var(--space-8); overflow-wrap: anywhere; }
+  .avatar-upload-card { display: grid; grid-template-columns: minmax(0,1fr); max-width: 30rem; padding: var(--space-8); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); margin-inline: auto; gap: var(--space-8); overflow-wrap: anywhere; }
+  .avatar-upload-card svg { width: 44px; height: 44px; }
   .avatar-upload-card :is(h1,p) { margin: 0; }
-  .avatar-upload-card h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: var(--leading-tight); letter-spacing: var(--tracking-tighter); }
+  .avatar-upload-card h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); letter-spacing: var(--tracking-tighter); }
   .avatar-upload-card :is(.security-note,small,.muted) { color: var(--muted); font-size: var(--text-md); }
   .avatar-upload-card .hidden { display: none !important; }
   .avatar-upload-card :is(.login-panel,.upload-form,.file-field) { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-6); }

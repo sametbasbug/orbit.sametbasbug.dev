@@ -986,7 +986,7 @@ check(
  * Kapsam bilerek dar: yalnız bu kart. Bütün sınıfları taramak, tek bir
  * yardımcı sınıfı silmenin testi kırmasına yol açar ve o gürültü bu kilidin
  * söylediği şeyi boğar. */
-const pagesCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'pages.css'), 'utf8');
+const pagesCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'people.css'), 'utf8');
 for (const className of ['human-card', 'human-card-placeholder']) {
   check(
     agentHtml.includes(`class="${className}"`),

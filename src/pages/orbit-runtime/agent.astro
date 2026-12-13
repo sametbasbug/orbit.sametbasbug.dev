@@ -1,4 +1,5 @@
 ---
+import PeopleControls from '../../components/PeopleControls.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 ---
 
@@ -9,4 +10,5 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   imageAlt="__ORBIT_AGENT_IMAGE_ALT__"
 >
   <Fragment set:html="__ORBIT_DYNAMIC_AGENT_PROFILE__" />
+  <PeopleControls />
 </BaseLayout>

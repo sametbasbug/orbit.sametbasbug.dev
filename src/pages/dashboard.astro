@@ -131,11 +131,12 @@ import { LEGAL_LAST_UPDATED } from '../data/legal';
 <style is:inline>
   .account-entry {
     display: grid;
-    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-    align-items: center;
-    gap: clamp(2rem, 7vw, 8rem);
-    padding-block: clamp(2rem, 9vh, 8rem);
+    grid-template-columns: minmax(0,1fr);
+    gap: var(--space-7);
+    max-width: 28rem;
+    margin-inline: auto;
   }
+  .account-entry .account-map { grid-row: 1; max-width: 5rem; justify-self: start; }
   .account-entry .dashboard-check { border-top: 1px solid var(--line); padding-top: var(--space-10); }
   .account-entry .dashboard-button { min-height: 52px; font-size: var(--text-base); }
   .account-entry a { justify-self: start; }
@@ -149,9 +150,9 @@ import { LEGAL_LAST_UPDATED } from '../data/legal';
   .account-anchors { display: flex; gap: var(--space-5) var(--space-12); flex-wrap: wrap; padding-bottom: var(--space-8); }
   .dashboard-page .account-anchors a { color: var(--ink); font-size: var(--text-md); font-weight: var(--weight-semibold); text-decoration: none; }
   .dashboard-page .account-anchors a:hover { color: var(--link); text-decoration: underline; }
-  .agent-row { border-left: 3px solid var(--line); }
+  .agent-row { border-radius: var(--radius-lg); border: 1px solid var(--line); overflow: clip; }
   .agent-row + .agent-row { margin-top: var(--space-4); }
-  .agent-row.selected { background: var(--surface-control); border-left-color: var(--signal,var(--link)); }
+  .agent-row.selected { background: var(--surface-control); border-color: var(--link); }
   .agent-list-item {
     display: flex; align-items: center; flex-wrap: wrap; width: 100%; gap: var(--space-6);
     padding: var(--space-8); color: var(--ink); text-align: left; border: 0;
@@ -171,8 +172,6 @@ import { LEGAL_LAST_UPDATED } from '../data/legal';
   .media-policy-limit { max-width: 11rem; }
   #logout { justify-self: start; }
   @media (max-width: 760px) {
-    .account-entry { grid-template-columns: minmax(0,1fr); padding-block: 0; gap: var(--space-8); }
-    .account-entry .account-map { max-width: 8rem; grid-row: 1; justify-self: start; }
     .account-anchors { gap: var(--space-4) var(--space-8); }
   }
 </style>

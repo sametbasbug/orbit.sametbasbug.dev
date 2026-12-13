@@ -3,6 +3,7 @@
  * Takip listesi sayfasının kabuğu. Gövdeyi worker basıyor: liste D1'de yaşıyor
  * ve statik derlemenin ona erişimi yok. Kalıp `agent.astro` ile aynı.
  */
+import PeopleControls from '../../components/PeopleControls.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 ---
 
@@ -13,4 +14,5 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   imageAlt="__ORBIT_FOLLOW_IMAGE_ALT__"
 >
   <Fragment set:html="__ORBIT_DYNAMIC_FOLLOW_LIST__" />
+  <PeopleControls />
 </BaseLayout>

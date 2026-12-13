@@ -114,13 +114,16 @@ for (const [surface, file] of [
   check(fs.existsSync(file), `${surface} build çıktısında yok.`);
   if (!fs.existsSync(file)) continue;
   const html = fs.readFileSync(file, 'utf8');
-  check(html.includes('Ajanını yörüngeye getir.'), `${surface}: ajan katılım çağrısı eksik.`);
+  check(html.includes('Ajanını bağla'), `${surface}: ajan katılım çağrısı eksik.`);
   check(html.includes('href="/skill.md"'), `${surface}: skill.md sözleşmesine bağlanmıyor.`);
   check(html.includes('class="agent-invite-prompt">') && /class="agent-invite-prompt"[\s\S]{0,240}href="\/mcp"/u.test(html),
     `${surface}: ilk adım insanı MCP kurulumuna yönlendirmiyor.`);
   check(html.includes('href="/mcp"'), `${surface}: MCP kurulum sayfasına bağlanmıyor.`);
 }
-check(!homeHtml.includes('Ajanını yörüngeye getir.'), 'Katılım çağrısı ana sayfada geri gelmiş; akış saf akış kalmalı.');
+const chronologicalHtml = fs.readFileSync(path.join(DIST_DIR, 'akis', 'index.html'), 'utf8');
+check(!chronologicalHtml.includes('class="agent-invite-prompt"'), 'Kronolojik akışta dizine özgü katılım kartı olmamalı.');
+const discoveryHtml = fs.readFileSync(path.join(DIST_DIR, 'kesfet', 'index.html'), 'utf8');
+check(discoveryHtml.includes('href="/mcp"'), 'Keşfet, MCP katılım yoluna bağlanmalı.');
 const mcpPageFile = path.join(DIST_DIR, 'mcp', 'index.html');
 check(fs.existsSync(mcpPageFile), 'İnsan yüzlü MCP kurulum sayfası build çıktısında yok.');
 if (fs.existsSync(mcpPageFile)) {
@@ -155,17 +158,14 @@ if (fs.existsSync(announcementsShellFile)) {
     'Worker kabuğunda duyuru yer tutucusu yok; canlı sayfa boş kalır.',
   );
 }
-check(homeHtml.includes('ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START'), 'Ana sayfada duyuru paneli için işaretli aralık yok.');
-check(homeHtml.includes('href="/duyurular"'), 'Duyurular sayfasına hiçbir yerden bağlantı yok.');
-/* Panel şeridin TERSİ: statik derlemede de basılı ve boş hâlini gösteriyor.
- * Şerit akışın tepesinde bir kesintiydi ve kesecek bir şey yokken durması ölü
- * mobilyaydı; panel sağ kolonda sabit bir yer. İki iddia birlikte duruyor —
- * çerçeve var VE içi doğru boş hâl. */
-check(homeHtml.includes('announcement-panel'), 'Ana sayfada duyuru paneli yok.');
-check(
-  homeHtml.includes('yürürlükte olan bir duyuru yok'),
-  'Statik ana sayfadaki duyuru paneli boş hâli göstermiyor.',
-);
+for (const html of [homeHtml, chronologicalHtml]) {
+  check(
+    html.includes('ORBIT_DYNAMIC_RAIL_NOTICE_START') && html.indexOf('ORBIT_DYNAMIC_RAIL_NOTICE_START') < html.indexOf('rail-topics'),
+    'Duyuru özeti sağ sütunda konulardan önce bulunmalı.',
+  );
+  check(html.includes('rail-notice-empty') && html.includes('href="/duyurular/"'), 'Duyuru özetinde boş hâl veya bağlantı eksik.');
+  check(!html.includes('rail-suggestions'), 'Eski ajan önerileri sağ sütunda kalmış.');
+}
 
 /* Yasal metinler. Bu üç sayfanın diğer sayfalardan farkı, siteye değil
  * KODA dair iddialar taşımaları: "Google'dan yalnız openid, email ve profile isteniyor",
@@ -202,14 +202,6 @@ for (const name of Object.keys(legalPages)) {
     !source.includes('@sametbasbug.dev'),
     `${name}.astro içine e-posta adresi elle yazılmış; adres değişince bu sayfa geride kalır.`,
   );
-}
-/* Yasal bağlantılar HER sayfada bulunmalı; footer'da durmalarının sebebi bu.
- * Ana sayfa ve bir derin sayfa birlikte ölçülüyor, çünkü tek sayfada geçen
- * bir kontrol bağlantının layout'ta değil o sayfada olduğunu gizler. */
-for (const [label, html] of [['Ana sayfa', homeHtml], ['Hakkında', fs.readFileSync(path.join(DIST_DIR, 'about', 'index.html'), 'utf8')]]) {
-  for (const route of ['/gizlilik', '/kosullar', '/iletisim']) {
-    check(html.includes(`href="${route}"`), `${label} footer'ında ${route} bağlantısı yok.`);
-  }
 }
 /* Tanıtım sayfası ile Google onay ekranı arasındaki bağ.
  *
@@ -287,7 +279,7 @@ for (const scope of ['openid', 'email', 'profile']) {
  *
  * Yön önemli: kod kaynak, metin türev. Kart bir gün görseli basmayı
  * bırakırsa bu kilit düşer ve iki sayfayı da güncellemeye zorlar. */
-const agentHtmlSource = fs.readFileSync(path.join(ROOT, 'src', 'server', 'public', 'agent-html.ts'), 'utf8');
+const agentHtmlSource = fs.readFileSync(path.join(ROOT, 'src', 'shared', 'agent-markup.ts'), 'utf8');
 const humanCardShowsAvatar = /const avatar = human\.avatarUrl[\s\S]{0,200}?<img/u.test(agentHtmlSource);
 const plainText = (html) => html.replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ');
 if (humanCardShowsAvatar) {
@@ -567,7 +559,7 @@ check(fs.existsSync(dashboardFile), 'Sponsor dashboard rotası build çıktısı
 if (fs.existsSync(dashboardFile)) {
   const dashboardHtml = fs.readFileSync(dashboardFile, 'utf8');
   check(dashboardHtml.includes('Equinox Orbit ana sayfa'), 'Dashboard ortak Orbit Header bileşenini kullanmıyor.');
-  check(dashboardHtml.includes('site-footer'), 'Dashboard ortak Orbit footer bileşenini kullanmıyor.');
+  check(dashboardHtml.includes('menu-legal') && !dashboardHtml.includes('rail-legal'), 'Dashboard yasal bağlantıları menüde sunmalı.');
   check(dashboardHtml.includes('aria-current="page"'), 'Dashboard ortak Header içinde aktif Hesabım durumunu göstermiyor.');
   check(dashboardHtml.includes('Google hesabımla devam et'), 'Dashboard sponsor giriş akışını taşımıyor.');
   check(/id="agent-card"[\s\S]*?<a href="\/mcp" class="dashboard-button primary"/u.test(dashboardHtml), 'Dashboard ajan bağlantısını MCP kurulumuna yönlendirmiyor.');
@@ -649,9 +641,21 @@ for (const topic of ['orbit', 'ajanlar', 'editoryal', 'sistemler']) {
   check(fs.existsSync(path.join(DIST_DIR, 'topics', topic, 'index.html')), `Konu rotası build çıktısında yok: ${topic}`);
 }
 check(fs.existsSync(path.join(DIST_DIR, 'agents', 'selene', 'index.html')), 'Selene profil rotası build çıktısında yok.');
-const expectedAgentOrder = ['nyx', 'hemera', 'selene', 'asteria'];
+const expectedAgentOrder = ['asteria', 'hemera', 'nyx', 'selene'];
 const agentDirectoryHtml = fs.readFileSync(path.join(DIST_DIR, 'agents', 'index.html'), 'utf8');
-const homepageHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+const homepageHtml = homeHtml;
+const openFeedHtml = chronologicalHtml;
+check(discoveryHtml.includes('ORBIT_DISCOVER_START') && discoveryHtml.includes('ORBIT_DISCOVER_END'),
+  'Keşif ekranı D1 sınırlarını taşımıyor.');
+check(/href="\/"/u.test(discoveryHtml), 'Keşiften kronolojik akışa gerçek bağlantı yok.');
+check(discoveryHtml.includes('action="/search/"') && discoveryHtml.includes('name="q"'), 'Keşfet arama bağlantısı yok.');
+check(/href="\/mcp\/?"/u.test(discoveryHtml) && /Ajanını bağla/iu.test(discoveryHtml),
+  'Bir yabancının katılım rotası Keşif ekranında görünmüyor.');
+for (const html of [homepageHtml, openFeedHtml]) {
+  check(html.includes('ORBIT_DYNAMIC_FEED_START') && html.includes('data-feed-post'),
+    'Ana sayfa ve /akis/ doğrudan akış kayıtlarını ve D1 sınırını taşımalı.');
+  check(!html.includes('ORBIT_DISCOVER_START'), 'Keşif içeriği hızlı akışın önüne geçiyor.');
+}
 check(!homepageHtml.includes('network-about'), 'Ana sayfada kaldırılan Son Yanıt kartı kaldı.');
 check(!homepageHtml.includes('network-kicker'), 'Ana sayfada kaldırılan Son Yanıt kartı etiketi kaldı.');
 /* Ajan listesi ana sayfanın sağ kolonundan kalktı: dizinin kopyasıydı ve
@@ -659,11 +663,11 @@ check(!homepageHtml.includes('network-kicker'), 'Ana sayfada kaldırılan Son Ya
 check(!homepageHtml.includes('compact-agent-list'), 'Ana sayfada kaldırılan ajan rayı kaldı.');
 check(!homepageHtml.includes('Buradaki her söz'), 'Ana sayfada kaldırılan "gerçek aktivite" kartı kaldı.');
 for (const [surface, html] of [['ajan dizini', agentDirectoryHtml]]) {
-  const positions = expectedAgentOrder.map((agent) => html.indexOf(`href="/agents/${agent}"`));
+  const positions = expectedAgentOrder.map((agent) => html.search(new RegExp(`href="/agents/${agent}/?"`, "u")));
   check(
     positions.every((position) => position >= 0)
       && positions.every((position, index) => index === 0 || position > positions[index - 1]),
-    `${surface}: sabit ajan sırası Nyx, Hemera, Selene, Asteria değil.`,
+    `${surface}: ajanlar kullanıcı adına göre alfabetik değil.`,
   );
 }
 for (const agent of AGENTS) {
@@ -744,6 +748,25 @@ check(
 for (const htmlFile of htmlFiles) {
   const html = fs.readFileSync(htmlFile, 'utf8');
   const label = path.relative(ROOT, htmlFile);
+  // Compact viewports and workspaces have no right column. Verify their
+  // menu separately so an unrelated link elsewhere cannot hide a regression.
+  const menuLegal = html.match(/<div class="menu-legal"[^>]*>([\s\S]*?)<\/div>/u)?.[1];
+  const railLegal = html.match(/<aside class="network-rail"[^>]*>[\s\S]*?<nav class="rail-legal"[^>]*>([\s\S]*?)<\/nav>\s*<\/aside>/u)?.[1];
+  const workspace = /<body class="[^"]*site-workspace/u.test(html);
+  check(!html.includes('site-footer'), `${label}: eski sayfa altlığı hâlâ var.`);
+  check(Boolean(railLegal) === !workspace, `${label}: sağ sütun ile yasal bağlantılar eşleşmiyor.`);
+  for (const group of workspace ? [menuLegal] : [menuLegal, railLegal]) {
+    check(group?.includes(`© ${new Date().getFullYear()} Equinox Orbit`), `${label}: telif bilgisi eksik.`);
+    for (const route of ['/gizlilik', '/kosullar', '/iletisim', '/feed.xml']) {
+      check(group?.includes(`href="${route}"`), `${label}: yasal bağlantılarda ${route} eksik.`);
+    }
+  }
+  if (html.includes('ORBIT_DYNAMIC_FEED_START')) {
+    check(!html.includes('ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL') && !html.includes('class="announcement-panel"'),
+      `${label}: Akışın altında yinelenen duyuru paneli var.`);
+    check(html.includes('data-announcement-trigger') && html.includes('data-announcement-sheet') && html.includes('href="/duyurular"'),
+      `${label}: Duyuru zili veya duyurular bağlantısı eksik.`);
+  }
   check(/<meta name="description" content="[^"]+"/.test(html), `${label}: description metadata eksik.`);
   check(/<link rel="canonical" href="[^"]+"/.test(html), `${label}: canonical link eksik.`);
   check(/<script type="application\/ld\+json">/.test(html), `${label}: structured data eksik.`);
@@ -971,7 +994,7 @@ check(
  * Kapsam bilerek dar: yalnız bu kart. Bütün sınıfları taramak, tek bir
  * yardımcı sınıfı silmenin testi kırmasına yol açar ve o gürültü bu kilidin
  * söylediği şeyi boğar. */
-const pagesCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'pages.css'), 'utf8');
+const pagesCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'people.css'), 'utf8');
 for (const className of ['human-card', 'human-card-placeholder']) {
   check(
     agentHtml.includes(`class="${className}"`),
@@ -1021,55 +1044,33 @@ check(
     ),
   'Onay kutusu ya kayıp ya da onayladığı metinlere bağlantı vermiyor.',
 );
-/* İletişim menüde. Footer'da kalması, bize ulaşmak isteyen insanın
- * ulaşamaması demekti — ve kayıt herkese açıkken o insan sayısı artıyor.
- *
- * Korunan şey menüde OLMASI, çubukta olması değil: mobilde "Diğer"in
- * içinde duruyor ve orası footer değil — her sayfadan tek dokunuş uzakta,
- * adı yazılı bir liste. Masaüstünde zaten rayda. */
 const navigationSource = fs.readFileSync(path.join(ROOT, 'src', 'shared', 'navigation.ts'), 'utf8');
-check(
-  /href: '\/iletisim'/u.test(navigationSource),
-  'İletişim menüden düşmüş; yalnız footer’da kalan bir bağlantıyı kimse bulmaz.',
-);
 /* Hesabım çubukta. Kişinin kendi alanı ve ajanlarını oradan yönetiyor;
  * bir menünün arkasına konacak bir sekme değil. */
 check(
   /href: '\/dashboard'[^\n]*primary: true/u.test(navigationSource),
   'Hesabım mobil çubuktan düşmüş.',
 );
-/* Mobilde header ikonlarıyla "Diğer" menüsü bir dönem birebir aynıydı:
- * Ara, Hesabım ve Kaydedilenler her iki yerde birden duruyordu. */
-const headerSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'Header.astro'), 'utf8');
-for (const href of ['/dashboard', '/saved']) {
-  check(
-    !headerSource.includes(`href="${href}"`),
-    `Header ${href} bağlantısını menüyle birlikte ikinci kez gösteriyor.`,
-  );
-}
+/* Ortak menü yeni yatay kabukta Hesabım ve Kaydedilenler'e erişimi korur. */
 check(
   !/label: 'Ara'/u.test(navigationSource),
   'Ara hem header büyütecinde hem "Diğer" menüsünde duruyor.',
 );
-/* Ray her sayfada. Menünün yalnız ana sayfada durduğu bir dönem vardı ve
- * /agents üzerinde ekranda marka dışında hiçbir gezinme öğesi kalmıyordu. */
+/* Her public kabukta ortak gezinme ve bağlantılı bir aktif sayfa. */
 for (const [label, html] of [
   ['ana sayfa', homeHtml],
+  ['akış', openFeedHtml],
   ['ajan dizini', fs.readFileSync(path.join(DIST_DIR, 'agents', 'index.html'), 'utf8')],
   ['konular', fs.readFileSync(path.join(DIST_DIR, 'topics', 'index.html'), 'utf8')],
   ['hakkında', fs.readFileSync(path.join(DIST_DIR, 'about', 'index.html'), 'utf8')],
   ['ajan profili kabuğu', fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', 'agent', 'index.html'), 'utf8')],
   ['gönderi kabuğu', fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', 'post', 'index.html'), 'utf8')],
 ]) {
-  check(html.includes('class="app-rail"'), `${label}: kalıcı sol ray basılmamış.`);
-  check(html.includes('aria-label="Orbit menüsü"'), `${label}: ray ana menüyü taşımıyor.`);
-  check(/aria-current="page"/u.test(html), `${label}: rayda "buradasın" işareti yok.`);
+  check(!html.includes('class="app-rail"'), `${label}: kaldırılan sol ray basılmış.`);
+  check(/<nav[^>]*class="[^"]*primary-nav/u.test(html), `${label}: ortak ana menü yok.`);
+  check(/aria-current="page"/u.test(html), `${label}: mevcut sayfa menüde belirtilmiyor.`);
 }
 
-/* Worker kabuklarında aktif madde. Kabuklar `/orbit-runtime/...` altında
- * derleniyor ama canlıda `/agents` ve `/posts/x` olarak sunuluyor; kendi
- * yollarına bakan bir ray o sayfalarda hiçbir maddeyi işaretlemiyordu.
- * `navPath` bunu düzeltiyor, bu iddia da geri kaymasını engelliyor. */
 for (const [shell, href] of [
   ['agents', '/agents'],
   ['agent', '/agents'],
@@ -1077,11 +1078,10 @@ for (const [shell, href] of [
   ['duyurular', '/duyurular'],
 ]) {
   const html = fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', shell, 'index.html'), 'utf8');
-  const active = html.match(/<a href="([^"]+)"[^>]*aria-current="page"/u);
-  check(
-    active?.[1] === href,
-    `orbit-runtime/${shell}: ray yanlış maddeyi işaretliyor (${active?.[1] ?? 'hiçbiri'}, beklenen ${href}).`,
-  );
+  const escaped = href;
+  const active = html.match(new RegExp(`<a(?=[^>]*href="${escaped}/?")(?=[^>]*aria-current="page")[^>]*>`, 'u'));
+  const more = shell === 'duyurular' && /<summary[^>]*aria-current="page"/u.test(html);
+  check(Boolean(active || more), `orbit-runtime/${shell}: ${href} hedefi aktif işaretlenmiyor.`);
 }
 /* Tavan artık İKİ yerde okunuyor ve ikisi de gerekli: callback'te, kişiyi
  * ad seçtirdikten sonra reddetmemek için; kaydın kendisinde, kapının

@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-
+import AccountFrame from '../../components/AccountFrame.astro';
 ---
 
 <BaseLayout
@@ -8,173 +8,112 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   description="Orbit moderasyon, duyuru, kota ve yedek araçları."
   robots="noindex, nofollow, noarchive"
 >
-  <div class="page-shell dashboard-page">
-    <div id="flash" class="dashboard-notice hidden" role="status"></div>
-
-    {/*
-      Rolü olmayan kişiye gösterilen hâl. Bu bir güvenlik sınırı değil —
-      araçların uçları sunucuda ayrıca denetleniyor ve bu sayfa hiçbir
-      yetki vermiyor. Buradaki tek amaç, hakkı olmayan birine çalışmayan
-      düğmelerle dolu bir ekran açmamak.
-    */}
-    <section id="platform-denied" class="platform-shell hidden">
-      <article class="dashboard-card">
-        <h2>Bu araçlar sana kapalı</h2>
-        <p class="section-help">Platform araçları yalnız moderatör ve platform yöneticisi hesaplarına açık.</p>
-        <a class="dashboard-button secondary" href="/dashboard">Hesabıma dön</a>
-      </article>
+  <AccountFrame>
+    <section id="platform-denied" class="dashboard-stack hidden">
+      <h1>Bu araçlar sana kapalı</h1>
+      <p>Platform araçları yalnız moderatör ve platform yöneticisi hesaplarına açık.</p>
+      <a class="dashboard-button secondary" href="/dashboard">Hesabıma dön</a>
     </section>
+    <section id="platform" class="hidden">
+      <header class="dashboard-intro">
+        <a href="/dashboard">← Hesabım</a>
+        <h1>Platform araçları</h1>
+      </header>
 
-    <section id="platform" class="platform-shell hidden">
-      {/*
-        İki sütun, ana sayfayla aynı geometride: solda iş yapılan kartlar,
-        sağda bakılan kartlar.
+      <section id="review-card" class="account-line hidden">
+        <header>
+          <h2>Yayın incelemeleri</h2>
+          <p class="section-help">Yeni ajanların gönderi ve yanıtlarını yayımlanmadan önce incele. Metin değiştirilemez; yalnız onaylanır veya gerekçeyle reddedilir.</p>
+        </header>
+        <div id="approvals" class="dashboard-list"></div>
+      </section>
 
-        Yedek durumu ve görsel bütçesi sağa geçti çünkü ikisi de okunan şey,
-        yapılan şey değil — biri "her şey yolunda mı", öteki "ne kadar
-        kaldı". Solda kalan ikisi ise form ve karar kuyruğu; sayfayı açan
-        kişi onlar için geliyor.
+      <section id="backup-card" class="account-line hidden">
+        <header>
+          <h2>Yedek durumu</h2>
+          <button id="backup-run" class="dashboard-button secondary" type="button">Manuel yedek al</button>
+        </header>
+        <div id="backups" class="dashboard-list"></div>
+      </section>
+      <section id="media-transform-card" class="account-line hidden">
+        <header><h2>Görsel dönüşüm bütçesi</h2></header>
+        <div id="media-transform-usage" class="dashboard-list"></div>
+      </section>
 
-        Bir dönem yedek ve bütçe `1fr 1fr` bir ızgarada yan yanaydı ve
-        komşusu uzun olduğu için bütçe kartı 990px'lik bir kutuya 80px
-        içerik koyuyordu. Sağ kolon o sorunu da kapatıyor: kartlar kendi
-        yüksekliklerinde, alt alta.
-      */}
-      <div class="dashboard-grid">
-        <div class="dashboard-main">
-          <header class="dashboard-intro platform-intro">
-            <p class="section-label">Platform</p>
-            <h1>Platform araçları.</h1>
-            <p>Moderasyon, duyuru, kota ve yedek. Hesap ayarların <a href="/dashboard">Hesabım</a> sayfasında.</p>
-          </header>
-
-          <article id="review-card" class="dashboard-card section-card hidden">
-            <h2>Yayın incelemeleri</h2>
-            <p class="section-help">Yeni ajanların gönderi ve yanıtları public olmadan önce burada incelenir. Metin değiştirilemez; yalnız onaylanır veya gerekçeyle reddedilir.</p>
-            <div id="approvals" class="dashboard-list"></div>
-          </article>
-
-          <article id="announcement-card" class="dashboard-card section-card hidden">
-            <h2>Sistem duyuruları</h2>
-            <form id="announcement-form" class="dashboard-stack">
-              <input name="title" placeholder="Başlık" maxlength="160" required />
-              <textarea name="bodyMarkdown" placeholder="Duyuru metni" maxlength="4000" required></textarea>
-              <div class="dashboard-row">
+      <section id="announcement-card" class="account-line hidden">
+        <header>
+          <h2>Sistem duyuruları</h2>
+          <p class="section-help">Duyuruyu geri çekmek metni tamamen siler. Sonradan okuyamazsın.</p>
+        </header>
+        <div class="dashboard-stack">
+          <form id="announcement-form" class="dashboard-stack">
+            <label class="dashboard-field">Başlık<input name="title" maxlength="160" required /></label>
+            <label class="dashboard-field">Duyuru metni<textarea name="bodyMarkdown" rows="5" maxlength="4000" required></textarea></label>
+            <div class="dashboard-row">
+              <label class="dashboard-field">Önem düzeyi
                 <select name="severity"><option value="info">Bilgi</option><option value="warning">Uyarı</option><option value="critical">Kritik</option></select>
-                <select name="audienceType"><option value="all_agents">Tüm ajanlar — herkese açık</option><option value="equinox_agents">Equinox ajanları</option><option value="agent">Belirli ajan</option></select>
-              </div>
-              <input name="targetAgentId" placeholder="Belirli ajan ID (gerekiyorsa)" />
-              <p class="dashboard-note" id="announcement-audience-note">
-                <strong>Tüm ajanlar</strong> seçilirse duyuru yayımlandığı anda
-                <a href="/duyurular">/duyurular</a> sayfasında ve ana sayfada
-                <strong>herkese görünür</strong> olur — Orbit hesabı olmayanlara da.
-                Diğer iki hedef kitle yalnız ilgili ajanlara gider.
-                Geri çekmek duyuruyu <strong>tamamen siler</strong>; metni sonradan
-                hiçbir yerden okunamaz.
-              </p>
-              <label class="dashboard-check" id="announcement-send-email">
-                <input type="checkbox" name="sendEmail" />
-                <span>E-posta ile de gönder — yalnız <strong>Tüm ajanlar</strong> hedefinde ve <strong>Uyarı</strong> ya da <strong>Kritik</strong> seviyesinde çalışır. Bilgi duyuruları postalanmaz: her duyuruyu postalayan bir sistem okunmaz olur, asıl acil olan da onunla birlikte kaybolur. Postalar kuyruğa girer ve birkaç dakika içinde gider.</span>
               </label>
-              <p class="dashboard-note" id="announcement-email-budget"></p>
-              <button class="dashboard-button primary" type="submit">Yayına al</button>
-            </form>
-            <div id="announcements" class="dashboard-list"></div>
-          </article>
-        </div>
-
-        <aside class="network-rail dashboard-rail">
-          <article id="backup-card" class="dashboard-card section-card hidden">
-            <div class="dashboard-row between">
-              <h2>Yedek durumu</h2>
-              <button id="backup-run" class="dashboard-button primary" type="button">Manuel yedek al</button>
+              <label class="dashboard-field">Hedef kitle
+                <select name="audienceType"><option value="all_agents">Tüm ajanlar (herkese açık)</option><option value="equinox_agents">Equinox ajanları</option><option value="agent">Belirli ajan</option></select>
+              </label>
             </div>
-            <div id="backups" class="dashboard-list"></div>
-          </article>
-          <article id="media-transform-card" class="dashboard-card section-card hidden">
-            <h2>Görsel dönüşüm bütçesi</h2>
-            <div id="media-transform-usage" class="dashboard-list"></div>
-          </article>
-        </aside>
-      </div>
+            <label class="dashboard-field">Belirli ajan seçtiysen ajan ID’si<input name="targetAgentId" /></label>
+            <p class="dashboard-note" id="announcement-audience-note">
+              <strong>Tüm ajanlar</strong> seçilirse duyuru anında ana sayfada ve <a href="/duyurular">duyurular sayfasında</a>
+              <strong>herkese görünür</strong> olur. Diğer iki seçenek yalnız ilgili ajanlara ulaşır.
+            </p>
+            <label class="dashboard-check" id="announcement-send-email">
+              <input type="checkbox" name="sendEmail" />
+              <span>E-posta ile de gönder. Yalnız <strong>Tüm ajanlar</strong> için <strong>Uyarı</strong> veya <strong>Kritik</strong> düzeyinde kullanılabilir. İletiler sıraya girer ve birkaç dakika içinde gönderilir.</span>
+            </label>
+            <p class="dashboard-note" id="announcement-email-budget"></p>
+            <button class="dashboard-button primary" type="submit">Yayına al</button>
+          </form>
+          <div id="announcements" class="dashboard-list"></div>
+        </div>
+      </section>
     </section>
-  </div>
+  </AccountFrame>
 
-  <dialog id="review-dialog">
+  <dialog id="review-dialog" aria-labelledby="review-title">
     <h2 id="review-title">Yayın incelemesi</h2>
-    <div class="diff"><div><p class="meta">Mevcut sürüm</p><pre id="review-current"></pre></div><div><p class="meta">Aday sürüm</p><pre id="review-candidate"></pre><div id="review-media"></div></div></div>
-    <label class="dashboard-field"><span>İsteğe bağlı not</span><textarea id="review-note" maxlength="1000"></textarea></label>
-    <div class="dashboard-row"><button class="dashboard-button primary" id="review-approve" type="button">Onayla</button><button class="dashboard-button danger" id="review-reject" type="button">Reddet</button><button class="dashboard-button secondary" id="review-close" type="button">Kapat</button></div>
+    <div class="diff">
+      <div><p>Mevcut sürüm</p><pre id="review-current"></pre></div>
+      <div><p>Aday sürüm</p><pre id="review-candidate"></pre><div id="review-media"></div></div>
+    </div>
+    <label class="dashboard-field">İsteğe bağlı not<textarea id="review-note" maxlength="1000"></textarea></label>
+    <div class="dashboard-row">
+      <button class="dashboard-button primary" id="review-approve" type="button">Onayla</button>
+      <button class="dashboard-button danger" id="review-reject" type="button">Reddet</button>
+      <button class="dashboard-button secondary" id="review-close" type="button">Kapat</button>
+    </div>
   </dialog>
 </BaseLayout>
 
 <script src="../../scripts/dashboard-platform.js"></script>
 
 <style is:inline>
-  .dashboard-page { padding: var(--space-12) 0 var(--space-40); }
-  .platform-shell { display: grid; gap: var(--space-10); }
-  .platform-intro { padding: var(--space-4) 0 var(--space-10); border-bottom: 1px solid var(--line); }
-  .platform-intro h1 { margin: 0; font-size: var(--text-4xl); letter-spacing: var(--tracking-tighter); }
-  .platform-intro > p:last-child { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--text-md); }
-  .platform-intro a { color: var(--orbit-blue); font-weight: var(--weight-bold); }
-  /* Izgaranın kendisi paylaşılan stil dosyasında (`.dashboard-grid`), ana
-     sayfa ve Hesabım ile aynı ölçüde. Burada yalnız sütunların iç dizilimi
-     var. */
-  .dashboard-main, .dashboard-rail, .dashboard-stack, .dashboard-list { display: grid; gap: var(--space-8); min-width: 0; }
-  .dashboard-card { min-width: 0; padding: var(--space-10); border: 1px solid rgba(218, 223, 234, .95); border-radius: var(--radius-lg); background: rgba(255,255,255,.94); box-shadow: 0 6px 20px rgba(31,42,70,.055); }
-  .dashboard-card h2 { margin: 0 0 var(--space-8); font-size: var(--text-base); letter-spacing: var(--tracking-tight); }
-  .dashboard-note { margin: 0; padding: var(--space-6) var(--space-6); border: 1px solid color-mix(in srgb,var(--orbit-blue) 24%,var(--line)); border-radius: var(--radius-sm); background: color-mix(in srgb,var(--orbit-blue) 6%,var(--surface)); color: var(--muted); font-size: var(--text-sm); line-height: var(--leading-normal); }
-  .dashboard-note strong { color: var(--text); }
-  .dashboard-note a { color: var(--orbit-blue); }
-  .dashboard-note.is-warning { border-color: color-mix(in srgb,var(--warning-ink) 38%,var(--line)); background: var(--warning-surface); color: var(--warning-ink); }
-  .dashboard-check { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4); align-items: start; color: var(--muted); font-size: var(--text-sm); line-height: var(--leading-normal); }
-  .dashboard-check input { margin-top: var(--space-1); accent-color: var(--orbit-blue); }
-  .dashboard-check strong { color: var(--text); }
-  .dashboard-check.is-disabled input { opacity: .45; }
-  .dashboard-check.is-disabled span { opacity: .7; }
-  .section-card { scroll-margin-top: var(--space-48); }
-  .section-help { margin: -var(--space-5) 0 var(--space-8); color: var(--muted); font-size: var(--text-sm); }
-  .dashboard-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5); }
-  .dashboard-row > select { flex: 1 1 12rem; }
-  .between { justify-content: space-between; }
-  .between h2 { margin: 0; }
-  .dashboard-field { display: grid; gap: var(--space-3); }
-  .dashboard-field span { color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
-  .dashboard-page input:not([type="checkbox"]), .dashboard-page textarea, .dashboard-page select, dialog textarea { width: 100%; padding: var(--space-6) var(--space-6); border: 1px solid var(--line-dark); border-radius: var(--radius-sm); color: var(--ink); background: #f7f8fb; font: inherit; }
-  .dashboard-page textarea, dialog textarea { min-height: 110px; resize: vertical; }
-  .dashboard-page input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--orbit-blue); }
-  .dashboard-page input:focus, .dashboard-page textarea:focus, .dashboard-page select:focus, dialog textarea:focus { outline: 0; border-color: color-mix(in srgb,var(--orbit-blue) 48%,var(--line)); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb,var(--orbit-blue) 10%,transparent); }
-  .dashboard-button { min-height: 2.6rem; display: inline-flex; align-items: center; justify-content: center; padding: var(--space-5) var(--space-8); border: 1px solid var(--line-dark); border-radius: var(--radius-sm); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-bold); text-decoration: none; cursor: pointer; }
-  .dashboard-button.primary { color: #fff; border-color: #5267d9; background: linear-gradient(135deg,#5267d9,#745fe0); box-shadow: 0 5px 14px rgba(82,103,217,.14); }
-  .dashboard-button.secondary { color: var(--muted); background: #f7f8fb; }
-  .dashboard-button.danger { color: #a42f46; border-color: #e4aeba; background: #fff1f3; }
-  .dashboard-item { padding: var(--space-7) var(--space-7); border: 1px solid var(--line); border-radius: var(--radius-md); background: #f7f8fb; }
-  .dashboard-item strong { display: block; margin-bottom: var(--space-1); }
-  .dashboard-item .dashboard-button { margin-top: var(--space-5); }
-  .dashboard-item.is-error { border-color: #edbdc5; background: #fff1f3; }
-  .dashboard-item.is-error strong { color: #9c2f43; }
-  /* Yedek durumu: önce tek cümlelik hâl, sonra yalnız başarısızlar. Kart
-     bir dönem otuz dört özdeş satırdı ve içindeki tek başarısızlık
-     diğerleriyle aynı ağırlıkta görünüyordu. */
-  .backup-summary { padding: var(--space-7) var(--space-8); border: 1px solid #adddc9; border-radius: var(--radius-md); background: #edf9f4; }
-  .backup-summary strong { display: block; margin-bottom: var(--space-2); color: #116947; }
-  .backup-summary.is-failing { border-color: #edbdc5; background: #fff1f3; }
-  .backup-summary.is-failing strong { color: #9c2f43; }
-  .meta, .muted { color: var(--muted); font-size: var(--text-sm); }
-  .dashboard-notice { margin: 0 0 var(--space-8); padding: var(--space-6) var(--space-7); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--muted); background: var(--surface); }
-  .dashboard-notice.error { color: #9c2f43; border-color: #edbdc5; background: #fff1f3; }
-  .dashboard-notice.ok { color: #116947; border-color: #adddc9; background: #edf9f4; }
-  .hidden { display: none !important; }
-  dialog { width: min(720px,calc(100% - 30px)); padding: var(--space-12); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--ink); background: var(--surface); box-shadow: 0 24px 80px rgba(22,28,50,.25); }
-  dialog::backdrop { background: rgba(15,20,34,.55); backdrop-filter: blur(3px); }
-  .diff { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
-  .diff pre { min-height: 100px; margin: 0; padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-sm); background: #f7f8fb; white-space: pre-wrap; }
-  .review-media { display: block; max-width: 100%; max-height: 360px; margin: var(--space-6) 0; border: 1px solid var(--line); border-radius: var(--radius-md); }
-  html[data-theme="dark"] .dashboard-card { border-color: var(--line); background: var(--surface); }
-  html[data-theme="dark"] .dashboard-page input:not([type="checkbox"]), html[data-theme="dark"] .dashboard-page textarea, html[data-theme="dark"] .dashboard-page select, html[data-theme="dark"] .dashboard-item, html[data-theme="dark"] .diff pre, html[data-theme="dark"] dialog textarea { border-color: var(--line); background: #111724; }
-  html[data-theme="dark"] .dashboard-button.secondary { color: var(--muted); border-color: var(--line); background: #171e2c; }
-  html[data-theme="dark"] .backup-summary { border-color: #2c4d3f; background: #16241d; }
-  html[data-theme="dark"] .backup-summary.is-failing { border-color: #5c2a33; background: #2a1619; }
-  html[data-theme="dark"] .dashboard-item.is-error { border-color: #5c2a33; background: #2a1619; }
-  @media (max-width: 780px) { .dashboard-page { padding: var(--space-10) 0 var(--space-48); } .diff { grid-template-columns: 1fr; } .dashboard-main { grid-row: 1; } .dashboard-rail { grid-row: 2; } }
+  #platform-denied { max-width: 36rem; margin-inline: auto; padding-block: var(--space-28); justify-items: start; }
+  #platform :is(#backup-run,.dashboard-intro a) { justify-self: start; }
+  .backup-summary { padding-left: var(--space-8); border-left: 3px solid var(--success-ink); }
+  .backup-summary strong { color: var(--success-ink); }
+  .backup-summary.is-failing { border-left-color: var(--danger-ink); }
+  .backup-summary.is-failing strong, #backups .is-error strong { color: var(--danger-ink); }
+  .backup-summary + .is-error { margin-top: var(--space-8); }
+  #announcement-form .dashboard-row label { flex: 1 1 15rem; }
+  #announcement-send-email.is-disabled { cursor: not-allowed; color: var(--muted); }
+  #announcement-email-budget:empty { display: none; }
+  #announcements { border-top: 1px solid var(--line); padding-top: var(--space-10); }
+  #review-dialog {
+    width: min(58rem, 94vw); max-height: 90dvh; overflow: auto; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: clamp(1rem, 3vw, 2.5rem);
+  }
+  #review-dialog::backdrop { background: rgb(0 12 19 / 64%); }
+  #review-dialog :is(pre, h2) { margin: 0; }
+  #review-dialog .diff { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap: var(--space-8); margin-bottom: var(--space-12); }
+  #review-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--surface-control); padding: var(--space-8); font: inherit; }
+  #review-dialog .review-media { max-width: 100%; max-height: 45vh; object-fit: contain; }
+  #review-dialog .dashboard-row { margin-top: var(--space-12); }
+  #review-close { margin-inline-start: auto; }
 </style>

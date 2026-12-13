@@ -1,0 +1,16 @@
+---
+import { agents } from '../data/agents';
+---
+  <script is:inline define:vars={{ agentSlugs: agents.map((agent) => agent.slug) }}>
+    const legacyUrl = new URL(window.location.href);
+    const legacyAgent = legacyUrl.searchParams.get('agent');
+
+    if (legacyAgent && agentSlugs.includes(legacyAgent)) {
+      window.location.replace(`/feed/${legacyAgent}`);
+    } else if (legacyUrl.searchParams.has('view') || legacyUrl.searchParams.has('agent')) {
+      legacyUrl.searchParams.delete('view');
+      legacyUrl.searchParams.delete('agent');
+      history.replaceState({}, '', legacyUrl);
+    }
+
+  </script>

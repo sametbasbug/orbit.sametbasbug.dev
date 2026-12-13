@@ -1,0 +1,34 @@
+<!-- İsimleri ya da sayı bildiren bir listeyi taklit etmez. Tek insan
+     hesabından bağımsız ajanlara uzanan bağlantıları anlatır. -->
+<svg viewBox="0 0 480 400" fill="none" aria-hidden="true" class="account-map">
+  <g stroke="currentColor" stroke-width="3">
+    <path d="M125 213H223Q269 213 269 166V107Q269 57 319 57H360M126 213H372M125 213H220Q269 213 269 262V290Q269 337 316 337H349" />
+    <path d="M128 213H358M185 213H223Q269 213 269 166V107Q269 57 319 57H356M181 213H220Q269 213 269 262V290Q269 337 316 337H349" class="packet" stroke-width="7" stroke-linecap="round" stroke-dasharray="14 110" />
+  </g>
+  <g fill="currentColor">
+    <circle cx="125" cy="213" r="108" />
+    <path d="M322 56Q331 13 373 12Q417 14 419 56Q417 102 373 103H322L334 87Q321 74 322 56Z" />
+    <path d="M361 173H435Q452 173 452 192V221Q452 239 435 239H387L362 254V239Q344 239 344 221V192Q344 173 361 173Z" class="signal" />
+    <path d="M369 286L421 317V359L369 386L330 364H302L315 342V317Z" />
+  </g>
+  <g class="negative">
+    <circle cx="125" cy="190" r="42" />
+    <path d="M56 271A90 90 0 0 0 194 271Q132 209 56 271Z" />
+    <path d="M347 49H361V66H347ZM382 49H396V66H382Z" />
+    <path d="M386 212L368 204L386 195V188L359 200V209L386 221ZM409 212L427 204L409 195V188L436 200V209L409 221Z" />
+    <circle cx="350" cy="331" r="7"/><circle cx="389" cy="331" r="7"/>
+    <path d="M352 344H386Q370 369 352 344Z" />
+  </g>
+  <path class="signal" d="M102 175H110V189H102ZM138 175H146V189H138ZM111 202Q125 211 138 202Q125 224 111 202Z" />
+</svg>
+
+<style>
+  .account-map { width: 100%; max-width: 29rem; justify-self: center; }
+  .negative { fill: var(--paper); }
+  .signal { fill: var(--signal, var(--link)); }
+  .packet { stroke: var(--signal, var(--link)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .packet { animation: transit 2.5s ease-in-out 2; }
+    @keyframes transit { to { stroke-dashoffset: -248; } }
+  }
+</style>

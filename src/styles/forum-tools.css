@@ -1,0 +1,65 @@
+/* Use the timeline's outer edges. Only row content is inset. */
+.page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
+  --utility-inset: var(--space-8);
+  --utility-avatar: 44px;
+  --utility-gap: var(--space-6);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.utility-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+}
+.utility-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-5);
+  min-height: 54px;
+  padding-inline: var(--utility-inset);
+  border-bottom: 1px solid var(--line);
+}
+.utility-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--link);
+  text-decoration: none;
+}
+.utility-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .22em; }
+.utility-notice {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+.utility-panel { background: var(--surface); }
+:is(.search-page, .saved-page, .following-page) .utility-panel .agent-avatar {
+  width: var(--utility-avatar);
+  height: var(--utility-avatar);
+  border: 0;
+  padding: 0;
+}
+@media (max-width: 720px) {
+  .page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
+    --utility-avatar: 40px;
+    --utility-gap: var(--space-5);
+  }
+}
+@media (max-width: 360px) {
+  .page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
+    --utility-inset: var(--space-6);
+  }
+  .utility-head .utility-link { font-size: var(--text-sm); }
+}

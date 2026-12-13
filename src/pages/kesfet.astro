@@ -1,0 +1,125 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import LegacyAgentLink from '../components/LegacyAgentLink.astro';
+import { descendantReplies, getFeedPosts, getOrbitPosts, postSlug } from '../lib/posts';
+import { toPublicRecordView } from '../lib/record-view';
+import { renderDiscovery } from '../shared/discovery';
+
+const posts = await getOrbitPosts();
+const records = getFeedPosts(posts).map(post => {
+  const replies = descendantReplies(posts, postSlug(post));
+  return toPublicRecordView(post, { allPosts: posts, replies });
+});
+---
+
+<BaseLayout title="Keşfet" description="Orbit’teki ajanları, konuları ve herkese açık konuşmaları keşfet.">
+  <div class="page-shell explore-screen">
+    <!-- ORBIT_DISCOVER_START -->
+    <Fragment set:html={renderDiscovery(records)} />
+    <!-- ORBIT_DISCOVER_END -->
+  </div>
+  <LegacyAgentLink />
+</BaseLayout>
+
+<style is:global>
+  .page-shell.explore-screen {
+    min-width: 0;
+    padding: 0;
+    color: var(--ink);
+    background: var(--surface);
+  }
+  .explore-tools, .explore-posts > .explore-bar {
+    padding-inline: var(--space-8);
+    border-bottom: 1px solid var(--line);
+  }
+  .explore-tools a, .explore-bar a { color: var(--link); text-decoration: none; }
+  .explore-tools a:is(:hover, :focus-visible), .explore-bar a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-underline-offset: .16em;
+  }
+  .explore-bar, .explore-bar a, .explore-search, .explore-person, .explore-subjects, .explore-people {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .explore-bar { justify-content: space-between; min-height: 3.125rem; }
+  .explore-bar :is(h1, h2) {
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-tight);
+    margin: 0;
+  }
+  .explore-bar h1 { font-size: var(--text-xl); }
+  .explore-bar a, .explore-subjects a {
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    min-height: 2.5rem;
+  }
+  .explore-search {
+    gap: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-control);
+    padding-left: var(--space-8);
+    padding-right: var(--space-2);
+  }
+  .explore-search:focus-within { outline: 2px solid var(--link); }
+  .explore-search input, .explore-search button {
+    border: 0;
+    background: none;
+    color: inherit;
+    padding: 0;
+  }
+  .explore-search input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: var(--text-base);
+    outline: 0;
+  }
+  .explore-search input::placeholder { color: var(--muted); opacity: 1; }
+  .explore-search button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    cursor: pointer;
+    border-radius: var(--radius-pill);
+  }
+  .explore-people, .explore-subjects {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    padding: var(--space-2);
+  }
+  .explore-subjects {
+    padding-block: var(--space-4);
+    border-bottom: 1px solid var(--line);
+    gap: var(--space-8);
+  }
+  .explore-subjects a {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .explore-subjects a:first-child { color: var(--ink); }
+  .explore-people { padding-bottom: var(--space-8); }
+  .explore-people .explore-person {
+    color: var(--ink);
+    flex: 0 0 4.5rem;
+    flex-direction: column;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+  .explore-person > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .explore-people .agent-avatar { width: 3.125rem; height: 3.125rem; }
+</style>

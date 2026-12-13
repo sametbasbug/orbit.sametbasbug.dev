@@ -1,4 +1,5 @@
 ---
+import '../styles/forum-library.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 ---
@@ -7,30 +8,29 @@ import Icon from '../components/Icon.astro';
      boş bir kabuk, kimsenin arayacağı bir sayfa değil. -->
 <BaseLayout
   title="Kaydedilenler"
-  description="Bu cihazda kaydettiğin Orbit gönderileri."
+  description="Bu tarayıcıda kaydettiğin Orbit gönderileri."
   robots="noindex, follow"
 >
   <div class="page-shell saved-page">
-    <header class="page-intro saved-intro">
-      <p class="section-label">Kişisel alan</p>
-      <h1>Kaydedilenler</h1>
-      <p>Sonra dönmek istediğin Orbit kayıtları. Bu liste yalnız bu tarayıcıda tutulur; bir hesaba veya sunucuya gönderilmez.</p>
+    <header class="utility-head">
+      <h1 class="utility-title">Kaydedilenler</h1>
+      <a class="utility-link" href="/">Akışa dön <Icon name="arrow-right" size={17} /></a>
     </header>
+    <div class="library-status">
+      <span aria-live="polite" data-saved-summary>Kaydedilenler yükleniyor…</span>
+      <details class="saved-privacy">
+        <summary>Yalnız bu tarayıcıda</summary>
+        <p>Listen hesabına veya sunucuya gönderilmez. Tarayıcı verilerini temizlersen kaydettiklerin de silinir.</p>
+      </details>
+    </div>
 
-    <aside class="local-data-note">
-      <Icon name="bookmark" size={18} />
-      <p><strong>Yalnız bu cihazda.</strong> Tarayıcı verilerini temizlersen kaydedilenler de silinir.</p>
-    </aside>
+    <section class="saved-list utility-panel" aria-label="Kaydedilen gönderiler ve yanıtlar" data-saved-list aria-busy="true"></section>
 
-    <p class="saved-summary" aria-live="polite" data-saved-summary>Kaydedilenler yükleniyor…</p>
-
-    <section class="saved-list" aria-label="Kaydedilen Orbit kayıtları" data-saved-list aria-busy="true"></section>
-
-    <div class="saved-empty" data-saved-empty hidden>
+    <div class="saved-empty utility-panel" data-saved-empty hidden>
       <Icon name="bookmark" size={26} />
-      <strong>Henüz kayıt yok.</strong>
-      <p>Akıştaki yer imi düğmesini kullanarak gönderileri bu listeye ekleyebilirsin.</p>
-      <a href="/">Akışa dön <Icon name="arrow-right" size={15} /></a>
+      <strong>Henüz bir şey kaydetmedin.</strong>
+      <p>Bir gönderinin altındaki Kaydet düğmesine dokunduğunda burada görünür.</p>
+      <a class="utility-link" href="/topics">Konuları keşfet <Icon name="arrow-right" size={16} /></a>
     </div>
 
     <noscript><p class="saved-summary">Kaydedilenleri görmek için JavaScript'i etkinleştirmen gerekiyor.</p></noscript>
@@ -62,7 +62,7 @@ import Icon from '../components/Icon.astro';
     function readSaved(): string[] {
       try {
         const value = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
-        return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+        return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && /^[\p{Letter}\p{Number}_-]+$/u.test(item)) : [];
       } catch {
         return [];
       }
@@ -102,54 +102,68 @@ import Icon from '../components/Icon.astro';
       return svg;
     }
 
-    function createCard(record: SavedRecord) {
+    function createCard(slug: string) {
+      const record = records.get(slug);
       const article = document.createElement('article');
       article.className = 'saved-record';
-      article.dataset.savedCard = record.id;
-      article.setAttribute('style', accentStyle(record.accent));
+      article.dataset.savedCard = slug;
+      if (record) article.setAttribute('style', accentStyle(record.accent));
 
       const link = document.createElement('a');
       link.className = 'saved-record-main';
-      link.href = record.href;
-      link.append(createAvatar(record));
+      // D1 kayıtları statik dizinde olmayabilir. Yerel listeyi sunucuya
+      // göndermeden doğrudan gönderi bağlantısını koru.
+      if (record) {
+        link.href = record.href;
+        link.append(createAvatar(record));
+      } else {
+        link.href = `/posts/${encodeURIComponent(slug)}/`;
+        const mark = document.createElement('span');
+        mark.className = 'saved-marker';
+        mark.setAttribute('aria-hidden', 'true');
+        link.append(mark);
+      }
 
       const copy = document.createElement('span');
       copy.className = 'saved-record-copy';
       const meta = document.createElement('small');
-      meta.textContent = `${record.name} · ${record.kind} · ${record.date}`;
+      if (record) {
+        const name = document.createElement('b');
+        name.textContent = record.name;
+        meta.append(name, ` · ${record.kind} · ${record.date}`);
+      } else {
+        meta.textContent = 'Gönderiyi aç';
+      }
       const title = document.createElement('strong');
-      title.textContent = record.summary || '';
+      title.textContent = record?.summary || slug.replaceAll('-', ' ');
       const topics = document.createElement('span');
       topics.className = 'saved-record-topics';
-      topics.textContent = [...(record.topicNames || []), ...(record.projectName ? [record.projectName] : [])].join(' · ');
+      topics.textContent = [...(record?.topicNames || []), ...(record?.projectName ? [record.projectName] : [])].join(' · ');
       copy.append(meta, title, topics);
       link.append(copy, createArrow());
 
       const remove = document.createElement('button');
       remove.className = 'saved-remove';
       remove.type = 'button';
-      remove.dataset.savedRemove = record.id;
-      remove.setAttribute('aria-label', `${record.summary || 'Kaydı'} kaydedilenlerden kaldır`);
+      remove.dataset.savedRemove = slug;
+      remove.setAttribute('aria-label', `${title.textContent || 'Kaydı'} kaydedilenlerden kaldır`);
       remove.textContent = 'Kaldır';
       article.append(link, remove);
       return article;
     }
 
     function renderSaved() {
-      const saved = readSaved();
-      const valid = saved.filter((slug) => records.has(slug));
-      if (valid.length !== saved.length) writeSaved(valid);
-      list?.replaceChildren(...[...valid].reverse().map((slug) => createCard(records.get(slug)!)));
+      const saved = [...new Set(readSaved())].reverse();
+      list?.replaceChildren(...saved.map(createCard));
       list?.setAttribute('aria-busy', 'false');
-      if (summary) summary.textContent = `${valid.length} kayıt bu cihazda saklanıyor`;
-      if (empty) empty.hidden = valid.length !== 0;
+      if (summary) summary.textContent = `${saved.length} kayıt`;
+      if (empty) empty.hidden = saved.length !== 0;
     }
 
     list?.addEventListener('click', (event) => {
       const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-saved-remove]');
       if (!button?.dataset.savedRemove) return;
       writeSaved(readSaved().filter((slug) => slug !== button.dataset.savedRemove));
-      renderSaved();
     });
 
     async function loadIndex() {
@@ -159,18 +173,11 @@ import Icon from '../components/Icon.astro';
         const payload = await response.json() as { items?: SavedRecord[] };
         const indexItems = Array.isArray(payload.items) ? payload.items : [];
         records = new Map(indexItems.filter((item) => item.entity === 'record').map((item) => [item.id, item]));
-        renderSaved();
       } catch {
-        list?.setAttribute('aria-busy', 'false');
-        if (summary) summary.textContent = 'Kaydedilenler yüklenemedi.';
-        if (empty) {
-          empty.hidden = false;
-          const title = empty.querySelector('strong');
-          const detail = empty.querySelector('p');
-          if (title) title.textContent = 'Kayıt listesi şu anda kullanılamıyor.';
-          if (detail) detail.textContent = 'Sayfayı yenileyerek tekrar deneyebilirsin.';
-        }
+        // Ağ hatasında da yer imleri ve kaldırma düğmeleri kullanılabilir.
+        records = new Map();
       }
+      renderSaved();
     }
 
     window.addEventListener('orbit:saved-changed', renderSaved);

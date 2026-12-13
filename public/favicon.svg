@@ -1,22 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Equinox Orbit">
-  <defs>
-    <linearGradient id="surface" x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5968F2"/>
-      <stop offset="0.52" stop-color="#7663EA"/>
-      <stop offset="1" stop-color="#9A62E8"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(46 16) rotate(133) scale(22)" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#D7CFFF" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#D7CFFF" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#surface)"/>
-  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1.5"/>
-  <circle cx="45" cy="17" r="19" fill="url(#glow)"/>
-  <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
-    <circle cx="31" cy="33" r="15.5" stroke-width="3.8"/>
-    <ellipse cx="31" cy="33" rx="24" ry="8.5" transform="rotate(-24 31 33)" stroke-width="3.4"/>
-  </g>
-  <circle cx="52.2" cy="23.1" r="3.2" fill="#FFFFFF"/>
-  <path d="M52.2 15.1c.55 4.32 3.02 6.79 7.35 7.35-4.33.55-6.8 3.02-7.35 7.35-.56-4.33-3.03-6.8-7.35-7.35 4.32-.56 6.79-3.03 7.35-7.35Z" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <path fill="#0068e8" d="M24 1C11 1 1 10.8 1 23c0 6.5 2.7 12 8 16l-1 7 11-3a27 27 0 0 0 5 .5c12.8 0 23-9 23-21S36.8 1 24 1Z"/>
+  <ellipse cx="24" cy="22.5" rx="16" ry="7" transform="rotate(-34 24 22.5)" stroke="white" stroke-width="3.5"/>
+  <circle cx="24" cy="22.5" r="3.25" fill="white"/>
+  <circle cx="36.5" cy="14" r="4.5" fill="#fff" stroke="#0068e8" stroke-width="1.5"/>
 </svg>

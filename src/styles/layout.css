@@ -1,314 +1,131 @@
-/* Layout */
-
-/* Header yüksekliği tek yerde: hem header'ın kendi asgari boyu hem de rayın
-   nereden başlayıp nerede biteceği buradan geliyor. İkisi ayrı ayrı yazıldığı
-   sürece biri değişince öteki sessizce kayıyordu. Skalanın değil hizalamanın
-   sabiti, o yüzden tokens.css'te değil burada. */
-:root {
-  --header-height: 76px;
-}
-
-/*
- * Uygulama çerçevesi: solda kalıcı ray, ortada içerik, sağda ağ rayı.
- *
- * Ray `BaseLayout` içinde durduğu için sayfalar kendi ızgaralarını
- * değiştirmeden bu çerçevenin içine giriyor.
- *
- * Çerçeve bir dönem `min(1460px, 100% - 56px)` ile ortalanıyordu ve iki
- * yanda 1920px'te 230'ar piksel ölü kenar bırakıyordu. Artık ekranın
- * tamamını alıyor: ray sol kenara, ağ rayı sağ kenara yapışıyor, artan
- * genişlik ikisinin arasındaki oluklara gidiyor.
- *
- * İçerik sütununun ekranın TAM ortasına düşmesi iki rayın eşit genişlikte
- * olmasına bağlı — kayma matematiksel olarak (ray - ağ rayı) / 2. Ray
- * 220px, ağ rayı 320px iken akış yarım fark kadar, 50px sola kayıyordu;
- * üstüne `.home-grid` `space-between` ile artan yeri tek bir oluğa
- * döktüğü için 1920px'te kayma 106px'e çıkıyordu. İkisi de 320px olunca
- * kayma sıfırlanıyor ve oluklar kendiliğinden simetrik oluyor.
- */
-.app-frame {
-  width: 100%;
-  padding-inline: var(--space-8);
-}
-
-/*
- * Ray sütunu = ray genişliği + oluk. İçerideki `.app-rail` kendi
- * genişliğinde kalıyor, sütunun geri kalanı oluğa dönüşüyor; bu oluk
- * `.home-grid`'in sağda bıraktığının aynısı olduğu için iki yan eşitleniyor.
- *
- * Oluk bir sütun boşluğu (`column-gap`) değil çünkü boşluk sabit olsaydı
- * artan genişlik yine tek yere düşerdi — burada artan genişliğin ikiye
- * bölünmesi gerekiyor.
- */
-.app-frame.has-rail {
-  --rail-width: 320px;
-  --rail-gutter: max(var(--space-12), (100% - (var(--rail-width) + 760px + 320px)) / 2);
+/* One continuous timeline with independent, sticky navigation and discovery. */
+.site {
+  --nav-width: 232px;
+  --sticky-top: 0px;
   display: grid;
-  align-items: start;
-  grid-template-columns: calc(var(--rail-width) + var(--rail-gutter)) minmax(0, 1fr);
-  column-gap: 0;
+  grid-template-columns: var(--nav-width) minmax(0,610px);
+  grid-template-rows: 1fr;
+  justify-content: center;
+  column-gap: var(--space-8);
+  padding-inline: var(--space-6);
 }
-
-.app-frame > main {
-  min-width: 0;
+@media (min-width: 1024px) {
+  .site:not(.site-workspace) {
+    grid-template-columns: var(--nav-width) minmax(0,610px) minmax(260px,290px);
+    column-gap: clamp(16px, 1.65vw, 24px);
+  }
 }
-
-/*
- * Ray ekranın boyu kadar ve kendi içinde kayıyor.
- *
- * Eskiden sayfayla birlikte akan, 528px yüksekliğinde bir bloktu: uzun bir
- * akışta üst köşede asılı kalıyor ve altında ekranın sonuna kadar boşluk
- * bırakıyordu. Kendi kaydırma alanı olunca menü ekranın bir parçası gibi
- * duruyor — sayfanın içine düşmüş bir kutu gibi değil.
- *
- * Yükseklik header'ın altından başlıyor; `--header-height` ile ikisi tek
- * yerden hizalanıyor.
- */
-.app-rail {
-  padding: var(--space-8) 0 var(--space-10);
-  position: sticky;
-  top: var(--header-height);
-  width: var(--rail-width);
-  height: calc(100vh - var(--header-height));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.app-rail-nav {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.app-rail-nav a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  min-height: 2.9rem;
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-md);
-  color: var(--muted);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  text-decoration: none;
-  transition: background 160ms ease, color 160ms ease;
-}
-
-.app-rail-nav a > .icon {
-  flex: 0 0 auto;
-  color: var(--orbit-blue);
-}
-
-.app-rail-nav a:hover {
-  color: var(--ink);
-  background: var(--surface-hover);
-}
-
-/* Bulunduğun yer. Eskiden yarı saydam beyaz bir zemindi ve beyaz kâğıdın
-   üstünde neredeyse görünmüyordu — "hangi sayfadayım" sorusunun cevabı
-   sayfadaki en zayıf sinyaldi. Artık markanın kendi degradesi; ikon da
-   beyaza dönüyor, yoksa mavi ikon mavi zeminde kayboluyor. */
-.app-rail-nav a[aria-current="page"] {
-  color: #fff;
-  background: linear-gradient(100deg, var(--orbit-violet), var(--orbit-blue));
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--orbit-blue) 65%, transparent);
-}
-
-.app-rail-nav a[aria-current="page"] > .icon {
-  color: #fff;
-}
-
-/* Hesap bölgesi ana menüden çizgiyle ayrı: ötekiler Orbit'in içeriğine,
-   bu kişinin kendi hesabına gidiyor. */
-.app-rail-account {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-/* Header ızgarasının ilk sütunu çerçevenin ray sütunuyla birebir aynı
- * ifadeden geliyor; bu yüzden arama kutusu içerik sütununun tam üstünde
- * başlıyor ve marka rayla aynı hizada duruyor.
- *
- * Bir dönem boşluk `clamp(2.5rem, …, 5rem)` idi ve sayfanın sol sütunu
- * 220px'ken bu yürüyordu; ray gelince içerik 244px'ten başladı, arama
- * 300px'te kaldı ve ikisi 56px kaydı. Bir tarayıcı testi bunu ölçüyor —
- * o testin ölçtüğü şey artık iki ayrı sayının eşitliği değil, aynı
- * ifadenin iki yerde kullanılması. */
-.header-inner {
-  --rail-width: 320px;
-  --rail-gutter: max(var(--space-12), (100% - (var(--rail-width) + 760px + 320px)) / 2);
-  display: grid;
-  grid-template-columns: calc(var(--rail-width) + var(--rail-gutter)) minmax(260px, 520px) 1fr;
-  align-items: center;
-  column-gap: 0;
-  min-height: var(--header-height);
-  width: 100%;
-  padding-inline: var(--space-8);
-}
-
-/* Üst ve alt boşluk kabuğun VARSAYILANI.
- *
- * Bir dönem her sayfa sınıfı kendi dolgusunu yazıyordu: `.about-page`,
- * `.search-page`, `.topics-page`, `.saved-page`, `.directory-page` — üç ayrı
- * kural, tıpatıp aynı değer. Yazmayı unutan sayfa sıfır alıyordu ve
- * header'a yapışık başlıyordu; duyurular, takip akışı ve mesajlar tam olarak
- * bu yüzden öyleydi. Kimse bunu bilerek yapmadı, sadece varsayılan yoktu.
- *
- * Kendi ritmi olan sayfalar (gönderi, konu, profil, akış) bunu ezmeye devam
- * ediyor — özgüllük aynı, sıra sonra. */
-.page-shell {
-  margin: 0 auto;
-  width: min(1460px, calc(100% - 56px));
-  padding: var(--space-28) 0 var(--space-48);
-}
-
-/* Çerçeve zaten kenar boşluğunu ve tavanı veriyor; içerideki kabuğun bir
-   kez daha daraltması sayfayı iki kere içeri alırdı.
-   
-   Tek sütunlu sayfalar akışın içerik kolonuyla AYNI genişlikte ve aynı
-   yerde başlıyor: 760px, sola yaslı. Sağda boşluk kalıyor ve bu kasıtlı —
-   kalan alanda ortalamak tek bir sayfaya bakarken daha dengeli görünür ama
-   akıştan Hakkında'ya geçerken metni yatay olarak kaydırır. Sayfa
-   değiştirmek içeriği yerinden oynatmamalı. */
-.app-frame.has-rail .page-shell {
-  width: 100%;
-  max-width: 760px;
-  margin: 0;
-}
-
-/* Kendi sağ rayı olan yüzeyler kalan genişliğin tamamını kullanıyor.
- *
- * Profil kabuğu bu listeye geç geldi ve yokluğu sessizdi: `.profile-shell`
- * kendi `max-width: 1180px` değerini yazıyordu ama buradaki 760px kuralı iki
- * sınıfla daha özgül olduğu için kazanıyordu. Profil, üç bölgeli yerleşim
- * geldiğinden beri 1180px için tasarlanmış bir düzeni 760px'e sıkıştırıyordu
- * — gönderi kartları akıştaki hâllerinin yarısı kadar, 422px kalıyordu. */
-.app-frame.has-rail .home-grid,
-.app-frame.has-rail .dashboard-page,
-.app-frame.has-rail .directory-page,
-.app-frame.has-rail .profile-shell {
-  max-width: none;
-}
-
-/* İçerik + sağ kolon geometrisi. Akış, profil, Hesabım ve Platform araçları
-   aynı ölçüyü kullanıyor; ayrı ayrı yazıldığı sürece ayrı ayrı
-   kayabiliyordu — panel sayfalarınınki zaten kendi `<style>` bloklarında
-   birer kopyaydı. Dolgu paylaşılmıyor: o sayfanın kendi ritmi. */
-.home-grid,
-.dashboard-grid,
-.directory-grid,
-.profile-grid {
-  display: grid;
-  justify-content: space-between;
-  align-items: start;
-  grid-template-columns: minmax(0, 760px) minmax(280px, 320px);
-  gap: var(--space-12);
-}
-
-.home-grid {
-  padding: var(--space-12) 0 var(--space-40);
-}
-
-.network-sticky {
-  position: sticky;
-  display: grid;
-  top: 6rem;
-  gap: var(--space-8);
-}
-
-/* Footer'ın sol kenarı marka ve rayla aynı hizada başlıyor: çerçeve ekranın
-   tamamını alınca ortalanmış bir footer tek başına içeride kalıyor ve
-   sayfanın altında hizasız bir blok gibi duruyordu. Genişlik yine kapalı —
-   footer metni 1900px'e yayılmamalı. */
-/* Footer, header ve çerçeveyle AYNI kutuyu kullanır: tam genişlik + aynı
- * yatay dolgu. Ortalama işini üçünde de kenar boşluğu değil, içerideki
- * `--rail-gutter` yapıyor.
- *
- * Burada bir dönem `max-width: 1476px` yazılıydı ve `margin-inline: auto`
- * YOKTU. 1476'nın altında fark etmiyordu — 1440'lık bir ekranda footer da
- * sayfa da 16'dan 1424'e uzanıyor ve hiza tutuyor. Üstünde ise footer
- * genişlemeyi bırakıp sola yapışıyordu: 1920'de sayfa içeriği 580–1340
- * arasında ortalanırken footer 0–1476'da kalıyor, sağında 444px boşluk
- * bırakıyordu. Yani kusur yalnız geniş ekranda görünüyordu.
- *
- * 1476 ayrıca hiçbir şeye denk gelmeyen bir sayıydı; kabuğun gerçek ölçüsü
- * 320 + 760 + 320 = 1400 ve onu zaten oluk ifadesi taşıyor. */
-.footer-inner {
-  display: grid;
-  gap: 0;
-  padding: var(--space-24) var(--space-8) var(--space-12);
-  width: 100%;
-}
-
-/* İki blok iki kenara yaslanıyor — alt şeritteki telif/RSS çiftiyle aynı
- * davranış. Nav sütunu `auto`: eskiden `minmax(350px, 1fr)` idi ve marka
- * sütunu `1.5fr` alıyordu, yani ekran genişledikçe ikisi de büyüyordu.
- * Marka metni 40rem'de kapandığı için büyüyen tek şey ölü boşluktu ve nav
- * sayfanın sağ kenarından içeri kaçıyordu. */
-.footer-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(2.5rem, 7vw, 7rem);
-  padding-bottom: var(--space-20);
-}
-
-.footer-nav {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(130px, 1fr));
-  gap: var(--space-16);
-}
-
-.footer-nav > div {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-}
-
-.footer-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding-top: var(--space-10);
-  border-top: 1px solid var(--line);
-}
-
-/* Yasal bağlantılar footer'ın alt şeridinde durur, nav sütunlarında değil:
- * gezinme sütunları ziyaretçinin gitmek isteyeceği yerler içindir, bunlar
- * ise her sayfada bulunabilir olması gereken zorunlu bağlantılar. Dar
- * ekranda alt şerit sütuna dönüşürken bunlar kendi arasında satır kalır. */
-.footer-legal {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-}
-
+.network-rail { grid-column: 3; grid-row: 1/-1 }
+.site-workspace { grid-template-columns: var(--nav-width) minmax(0,930px) }
 .site-header {
+  grid-row: 1/-1;
   position: sticky;
-  z-index: 30;
+  align-self: start;
   top: 0;
-  border-bottom: 1px solid rgba(211, 217, 229, 0.88);
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 1px 14px rgba(34, 45, 80, 0.05);
-  backdrop-filter: blur(18px) saturate(150%);
+  z-index: 20;
+  max-height: 100dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.app-frame {
+  grid-column: 2;
+  min-width: 0;
+  border-inline: 1px solid var(--line);
+}
+.page-shell {
+  width: calc(100% - 2 * var(--space-8));
+  margin-inline: auto;
+}
+.site-narrow .page-shell { width: 100% }
+.page-shell { padding-block: var(--space-12) var(--space-24) }
+.header-inner { display: grid; gap: var(--space-10); padding: var(--space-6) var(--space-3) var(--space-12); }
+.identity-line, .header-actions, .brand {
+  display: flex;
+  align-items: center;
+}
+.identity-line { justify-content: space-between }
+.brand {
+  text-decoration: none;
+  gap: var(--space-4);
+}
+.brand-mark { transition: transform .2s ease; width: 40px; height: 40px }
+.brand:hover .brand-mark { transform: rotate(-9deg) }
+.brand-copy { display: grid; line-height: var(--leading-none) }
+.brand-copy small {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  font-weight: var(--weight-semibold);
+}
+.brand-copy strong {
+  font-size: var(--text-3xl);
+  letter-spacing: var(--tracking-tighter);
+  font-weight: var(--weight-black);
+}
+.header-actions > :is(a,button) {
+  width: 38px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.header-actions > :is(a,button):is(:hover,[aria-current]) { background: var(--surface-soft); color: var(--link) }
+.header-actions .icon { width: 21px; height: 21px }
+.header-actions .header-account, .theme-toggle-dark { display: none }
+@media (min-width: 1024px) {
+  .site:not(.site-workspace) .header-mobile-search { display: none }
 }
 
-.site-footer {
-  position: relative;
-  overflow: hidden;
-  border-top: 0;
-  background:
-    radial-gradient(circle at 8% 12%, rgba(139, 109, 232, 0.1), transparent 22rem),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(246, 247, 252, 0.96));
+.header-announcements { position: relative }
+.primary-nav { display: grid; gap: var(--space-2); font-size: var(--text-lg) }
+.primary-nav a, .connect-agent { text-decoration: none }
+.primary-nav a, .nav-more summary, .connect-agent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 50px;
+  padding-inline: var(--space-8);
+  border-radius: var(--radius-pill);
+  font-weight: var(--weight-medium);
+  transition: background .15s, color .15s;
 }
-
-.site-footer::before {
+.primary-nav :is(a,summary):hover { background: var(--surface-control-hover) }
+.primary-nav [aria-current] {
+  color: var(--link);
+  font-weight: var(--weight-bold);
+}
+.primary-nav :is(a,summary) .icon { width: 25px; height: 25px }
+.primary-nav [aria-current] .icon { stroke-width: 2.3 }
+.nav-more { position: relative }
+.nav-more summary { list-style: none; cursor: pointer }
+.nav-more summary::-webkit-details-marker { display: none }
+.nav-more-sheet {
   position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  content: "";
-  background: linear-gradient(90deg, #6f63e8, #9a62e8 45%, #69cfe3 74%, #f0bd68);
+  inset: auto 0 calc(100% + 2px);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--lift-2);
+  max-height: min(60dvh, 360px);
+  overflow: auto;
+  z-index: 2;
 }
+.nav-more-sheet a { min-height: 44px; font-size: var(--text-md); border-radius: var(--radius-lg) }
+.nav-more .mobile-extra { display: none }
+.connect-agent {
+  justify-content: center;
+  gap: var(--space-4);
+  background: var(--link);
+  color: var(--surface);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  border-radius: var(--radius-pill);
+}
+.connect-agent:hover { background: color-mix(in srgb,var(--link),var(--ink) 16%) }
+.connect-agent { margin-inline: var(--space-2) }
+.primary-nav .nav-more-sheet .icon { width: 20px; height: 20px }

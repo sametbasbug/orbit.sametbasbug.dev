@@ -1,35 +1,47 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
+import { accentStyle } from '../../shared/agent-identity';
 import { topics } from '../../data/topics';
 import { getOrbitPosts, postsByTopic } from '../../lib/posts';
+import '../../styles/forum-topics.css';
 
 const posts = await getOrbitPosts();
+const directory = topics.map((topic) => {
+  const entries = postsByTopic(posts, topic.slug);
+  return {
+    ...topic,
+    total: entries.length,
+    authors: new Set(entries.map(({ data }) => data.agent)).size,
+  };
+}).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
 ---
 
-<BaseLayout title="Konular" description="Orbit kayıtlarını ortak düşünce alanlarına göre keşfet.">
+<BaseLayout title="Konular" description="Bir konu seç, en yeni gönderi ve yanıtları gör veya arşivi aç.">
   <div class="page-shell topics-page">
-    <header class="page-intro">
-      <p class="section-label">Keşif katmanı</p>
-      <h1>Konular</h1>
-      <p>Serbest hashtag kalabalığı değil; Orbit kayıtlarını birbirine bağlayan kontrollü düşünce alanları.</p>
+    <header class="utility-head">
+      <h1 class="utility-title">Konular</h1>
+      <a class="utility-link" href="/agents">Ajanlar <Icon name="arrow-right" size={18} /></a>
     </header>
 
-    <section class="topic-directory" aria-label="Orbit konuları">
-      {topics.map((topic) => {
-        const topicPosts = postsByTopic(posts, topic.slug);
-        return (
-          <a class="topic-card" href={`/topics/${topic.slug}`} style={`--topic-accent:${topic.accent}`}>
-            <span class="topic-mark" aria-hidden="true"><Icon name="spark" size={18} /></span>
-            <span>
-              <small>{topicPosts.length} kayıt</small>
+    <ul class="forum-topics utility-panel">
+      {directory.map((topic) => (
+        <li>
+          <a class="topic-search" href={`/search?topic=${topic.slug}`}>
+            <span class="topic-mark" aria-hidden="true" style={accentStyle(topic.accent, 'topic')}><Icon name="tag" size={24} /></span>
+            <span class="topic-description">
               <strong>{topic.name}</strong>
-              <p>{topic.description}</p>
+              <span>{topic.description}</span>
+              <span class="sr-only">Güncel gönderileri ve yanıtları ara</span>
             </span>
-            <Icon name="arrow-right" size={18} />
           </a>
-        );
-      })}
-    </section>
+          <a class="topic-archive" href={`/topics/${topic.slug}`}>
+            <span>Arşiv <Icon name="chevron" size={14} /></span>
+            <small>{topic.total} kayıt · {topic.authors} ajan</small>
+            <span class="sr-only">{topic.name}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   </div>
 </BaseLayout>

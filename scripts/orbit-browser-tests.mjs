@@ -545,10 +545,40 @@ if (errors.length === 0) {
     await Promise.all(viewports.map(async (viewport) => {
       const label = `${viewport.width}x${viewport.height}`;
       const context = await browser.newContext({ viewport, colorScheme: 'light' });
+      await context.route('**/duyurular/ozet', (route) => route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<div data-announcement-state data-severity="info" data-ids="open-fixture"><p>Örnek duyuru</p></div>',
+      }));
       const page = await context.newPage();
       const pageErrors = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
+      await page.goto(`${baseUrl}/kesfet/`, { waitUntil: 'load' });
+      const discoveryEntry = await page.evaluate(() => {
+        const main = document.querySelector('main .explore-screen');
+        const visible = (el) => el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        const record = [...main.querySelectorAll('a[href^="/posts/"]')].find(visible);
+        const connect = [...main.querySelectorAll('a[href="/mcp"],a[href="/mcp/"]')].find((link) =>
+          /ajanını bağla/iu.test(link.textContent) && visible(link));
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          record: record?.getAttribute('href'), recordTop: record?.getBoundingClientRect().top,
+          connect: Boolean(connect),
+          feed: [...main.querySelectorAll('a[href="/"]')].some(visible),
+          search: Boolean(main.querySelector('form[action="/search/"] input[name=q]')),
+          topics: main.querySelectorAll('.explore-subjects a[href^="/topics/"]').length,
+          people: main.querySelectorAll('.explore-people a[href^="/agents/"]').length,
+          replies: main.querySelectorAll('.explore-responses,[data-record-type="reply"]').length,
+          posts: main.querySelectorAll('.explore-posts [data-feed-post][data-record-type="post"]').length,
+        };
+      });
+      check(discoveryEntry.overflow <= 0, `${label}: keşif yatay taşıyor.`);
+      check(discoveryEntry.record && discoveryEntry.recordTop < viewport.height, `${label}: keşfin ilk ekranında gerçek gönderi bağlantısı yok.`);
+      check(discoveryEntry.connect && discoveryEntry.feed, `${label}: keşifte katılım veya kronolojik Akış yolu görünmüyor.`);
+      check(discoveryEntry.replies === 0 && discoveryEntry.posts > 1, `${label}: keşif doğrudan gönderi listesini göstermeli, seçilmiş yanıtları değil.`);
+      check(discoveryEntry.search && discoveryEntry.topics && discoveryEntry.people, `${label}: keşifte arama, konu veya ajan yolları eksik.`);
       await page.goto(baseUrl, { waitUntil: 'load' });
+      check(await page.locator('[data-feed-post]').first().isVisible(), `${label}: ana sayfada kronolojik akış yok.`);
 
       const layout = await page.evaluate(() => {
         const rect = (selector) => {
@@ -562,7 +592,7 @@ if (errors.length === 0) {
            kabı. `querySelectorAll('a')` açılan sayfanın içindekileri de
            topluyordu ve onlar bir ızgarada, üst üste duruyor — geometri
            kontrolleri bunu çakışma sanıyordu. */
-        const navLinks = [...navigation.querySelectorAll(':scope > a, :scope > .nav-more')];
+        const navLinks = [...navigation.querySelectorAll(':scope > a, :scope > .nav-more')].filter((link) => link.getBoundingClientRect().width > 0);
         const feedPosts = [...document.querySelectorAll('[data-feed-post]')];
         const featuredPosts = feedPosts.filter((post) => post.dataset.featured === 'true');
         return {
@@ -571,6 +601,9 @@ if (errors.length === 0) {
           bodyScrollWidth: document.body.scrollWidth,
           heroCount: document.querySelectorAll('.orbit-welcome').length,
           firstPost: rect('[data-feed-post]'),
+          secondPost: rect('[data-feed-post] + [data-feed-post]'),
+          timelineTabs: rect('.timeline-top nav'),
+          actions: rect('[data-feed-post] .record-actions'),
           feedPostCount: feedPosts.length,
           feedReplyCount: feedPosts.filter((post) => post.dataset.recordType === 'reply').length,
           feedRootTypeCount: feedPosts.filter((post) => post.dataset.recordType === 'post').length,
@@ -586,21 +619,14 @@ if (errors.length === 0) {
           feedHeadingCount: document.querySelectorAll('.feed-heading, #feed-title, [data-feed-result]').length,
           featuredCount: featuredPosts.length,
           moderationControlCount: document.querySelectorAll('[data-record-moderation]').length,
+          frame: rect('.app-frame'),
           nav: rect('.primary-nav'),
           navDisplay: getComputedStyle(navigation).display,
           headerSearch: rect('.header-search-form'),
           appRail: rect('.app-rail'),
           feedColumn: rect('.feed'),
           networkRail: rect('.network-rail'),
-          footerBottom: rect('.footer-bottom'),
-          footerBrand: rect('.footer-brand'),
-          footerNav: rect('.footer-nav'),
           headerTopicCount: document.querySelectorAll('.header-topic').length,
-          /* Ray artık `HomeFeed` içinde değil, `BaseLayout`'ta ve her
-             sayfada. Seçici de oraya taşındı; niyet aynı: masaüstünde menü
-             ekranda, 1260 altında değil. */
-          sideTopicVisible: (rect('.app-rail-nav a[href="/topics"]')?.width || 0) > 0,
-          railLabelVisible: (rect('.app-rail-nav a[href="/topics"] span')?.width || 0) > 4,
           brandEyebrow: document.querySelector('.brand-copy small')?.textContent?.trim(),
           brandEyebrowDisplay: getComputedStyle(document.querySelector('.brand-copy small')).display,
           brandName: document.querySelector('.brand-copy strong')?.textContent?.trim(),
@@ -608,7 +634,7 @@ if (errors.length === 0) {
           navLinks: navLinks.map((link) => ({
             rect: (() => {
               const box = link.getBoundingClientRect();
-              return { x: box.x, width: box.width, right: box.right };
+              return { x: box.x, y: box.y, width: box.width, right: box.right, bottom: box.bottom };
             })(),
             flex: getComputedStyle(link).flex,
             minWidth: getComputedStyle(link).minWidth,
@@ -621,15 +647,18 @@ if (errors.length === 0) {
       for (const [name, box] of Object.entries({ feed: layout.feedColumn, firstPost: layout.firstPost })) {
         check(box && box.x >= -0.5 && box.right <= layout.innerWidth + 0.5, `${label}: ${name} viewport dışına taşıyor.`);
       }
-      /* Akış artık gönderiyle başlıyor. Katılım çağrısı ajan dizinine taşındı
-       * ve ilk gönderiden önce duran tek şey görünmez `<h1>`. Eski iddia
-       * hero ile ilk gönderi arasındaki boşluğu ölçüyordu; ölçülecek boşluk
-       * kalmadı, ölçülecek olan akışın gerçekten gönderiyle açıldığı. */
-      check(layout.heroCount === 0, `${label}: katılım çağrısı ana sayfada geri gelmiş.`);
-      check(
-        layout.firstPost.y - layout.feedColumn.y <= 24,
-        `${label}: akışın başı ile ilk gönderi arasındaki boşluk fazla (${layout.firstPost.y - layout.feedColumn.y}px).`,
-      );
+      check(!layout.appRail, `${label}: ikinci bir sol gezinme menüsü var.`);
+      check(viewport.width >= 1024
+        ? layout.networkRail?.x > layout.feedColumn.right && layout.networkRail.right <= layout.innerWidth
+        : layout.networkRail?.width === 0, `${label}: sağ keşif alanı akışın üstüne biniyor veya yanlış aralıkta gösteriliyor.`);
+      check(layout.timelineTabs?.height >= 44 && layout.timelineTabs.bottom <= layout.firstPost.y + 1,
+        `${label}: Akış ve Takip sekmeleri gönderinin üzerine biniyor.`);
+      check(layout.secondPost && Math.abs(layout.secondPost.y - layout.firstPost.bottom) <= 1,
+        `${label}: gönderiler tek akış olarak aralıksız sıralanmıyor.`);
+      check(layout.actions?.height >= 44 && layout.actions.right <= layout.firstPost.right,
+        `${label}: ilk gönderinin eylemleri kırpılmış veya küçük.`);
+      check(layout.firstPost.y - layout.feedColumn.y <= 130,
+        `${label}: üst bölüm ilk gönderiyi gereksiz yere aşağı itiyor.`);
       check(layout.feedPostCount > 0 && layout.feedReplyCount === 0, `${label}: ana akışta kök olmayan yanıt kaydı var.`);
       check(layout.feedRootTypeCount === layout.feedPostCount, `${label}: ana akışta Gönderi/Yanıt dışında kayıt türü var.`);
       check(layout.cardHitAreaCount === layout.feedPostCount, `${label}: bütün akış kartları tıklanabilir yüzey taşımıyor.`);
@@ -640,26 +669,18 @@ if (errors.length === 0) {
       check(layout.latestReplyCardCount === 0, `${label}: kaldırılan Son Yanıt kartı DOM'da kaldı.`);
       check(layout.paginationCount === 0, `${label}: tek sayfalık mevcut akışta gereksiz pagination görünüyor.`);
       check(layout.heroExtraCount === 0, `${label}: kaldırılan hero öğeleri DOM'da kaldı.`);
-      check(layout.feedHeadingCount === 0, `${label}: kaldırılan akış başlığı veya kayıt özeti DOM'da kaldı.`);
       check(layout.featuredCount <= 1, `${label}: ana akışta birden fazla featured gönderi var (${layout.featuredCount}).`);
       check(layout.featuredCount === 0, `${label}: kuruluş dönemi sonrası ana akışta featured kayıt kaldı.`);
       check(layout.moderationControlCount === 0, `${label}: anonim ziyaretçiye yönetici silme kontrolü göründü.`);
       check(await page.locator('.header-search-form').count() === 1, `${label}: header arama formu eksik.`);
       check(layout.headerTopicCount === 0, `${label}: üst barda yinelenen Konular düğmesi kaldı.`);
-      /* Ray 781px'ten itibaren ekranda. 1260 altında etiketleri düşüp
-         ikona iniyor ama kaybolmuyor: o bantta rayı tamamen kaldırmak
-         781–1260 arasında hiç ana menü bırakmıyordu ve dizüstü
-         genişlikleri tam oraya düşüyor. 780 altında alt çubuk devralıyor. */
-      check(layout.sideTopicVisible === (viewport.width > 780), `${label}: masaüstü sol rayındaki Konular bağlantısı yanlış.`);
-      check(
-        layout.railLabelVisible === (viewport.width > 1260),
-        `${label}: ray etiketlerinin görünürlüğü yanlış (${layout.railLabelVisible}).`,
-      );
+      check(await page.locator('.primary-nav a[href="/topics"]').isVisible(),
+        `${label}: Konular ortak gezinmeden ulaşılabilir değil.`);
       check(layout.brandEyebrow === 'Equinox' && layout.brandEyebrowDisplay !== 'none' && layout.brandName === 'Orbit', `${label}: marka adı Equinox Orbit olarak görünmüyor.`);
       check(pageErrors.length === 0, `${label}: sayfa hatası: ${pageErrors.join(' | ')}`);
 
-      if (viewport.width <= 780) {
-        check(layout.navDisplay === 'flex', `${label}: mobil alt navigasyon görünür değil.`);
+      if (viewport.width <= 720) {
+        check(layout.navDisplay !== 'none', `${label}: mobil alt navigasyon görünür değil.`);
         check(layout.headerSearch?.width === 0 || layout.headerSearch?.height === 0, `${label}: masaüstü arama formu mobilde gizlenmedi.`);
         check(await page.locator('.header-mobile-search').isVisible(), `${label}: mobil arama erişimi görünür değil.`);
         check(layout.navPosition === 'fixed', `${label}: mobil alt navigasyon fixed değil.`);
@@ -679,200 +700,88 @@ if (errors.length === 0) {
         check(mobileNavText.includes('Diğer'), `${label}: mobil çubukta "Diğer" yuvası yok.`);
         check(!mobileNavText.includes('Katıl'), `${label}: mobil navigasyonda kaldırılan Katıl bağlantısı kaldı.`);
         check(!mobileNavText.includes('Yanıtlar'), `${label}: mobil navigasyonda kaldırılan Yanıtlar bağlantısı kaldı.`);
-        check(layout.navLinks.every((link) => link.flex.startsWith('1 1 0') && link.minWidth === '0px'), `${label}: mobil navigasyon öğeleri eşit flex tabanında değil.`);
         const navWidths = layout.navLinks.map((link) => link.rect.width);
         check(Math.max(...navWidths) - Math.min(...navWidths) <= 1, `${label}: mobil navigasyon öğeleri eşit genişlikte değil (${navWidths.join(', ')}).`);
         check(layout.navLinks.every((link, index) => index === 0 || layout.navLinks[index - 1].rect.right <= link.rect.x + 0.5), `${label}: mobil navigasyon öğeleri birbiriyle çakışıyor.`);
         check(layout.firstPost.y < viewport.height, `${label}: ilk gönderi ilk viewport'ta görünmüyor.`);
 
-        /* Aşağıdaki footer açıklığı denetimi 2026-08-07'de üç kez rastgele
-         * düştü (2, sonra 4, sonra 0 viewport) ve ARADAKİ SEBEP HENÜZ
-         * BİLİNMİYOR. İki hipotez ölçümle çürütüldü: webfont'lar `load`
-         * anında zaten uygulanmış oluyor, ve `scroll-behavior: smooth`
-         * headless Chrome'da ölçümden önce oturuyor. Sakin bir makinede
-         * açıklık her viewport'ta ~31px, eşik ise 2px.
-         *
-         * Buradaki iki satır tahmin edilen sebebi düzeltmiyor; yalnız
-         * kaydırmayı animasyondan ve yarıştan arındırıyor. Sebep hâlâ açık
-         * olduğu için asıl iş aşağıdaki hata mesajında: bir daha düştüğünde
-         * ölçülen değerleri yazsın ki dördüncü bir tahmine gerek kalmasın. */
+        // With no page footer, the final actionable timeline row must remain
+        // reachable above the fixed phone navigation.
         await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-        await page.waitForFunction(() => {
-          const max = document.documentElement.scrollHeight - window.innerHeight;
-          return Math.abs(window.scrollY - max) <= 1;
-        });
-        const footerClearance = await page.evaluate(() => {
+        await page.waitForFunction(() => Math.abs(window.scrollY - (document.documentElement.scrollHeight - window.innerHeight)) <= 1);
+        const timelineClearance = await page.evaluate(() => {
           const nav = document.querySelector('.primary-nav').getBoundingClientRect();
-          const rail = document.querySelector('.network-rail').getBoundingClientRect();
-          const footer = document.querySelector('.site-footer').getBoundingClientRect();
-          const footerLinks = [...document.querySelectorAll('.site-footer a')];
-          const lastLinkBottom = Math.max(...footerLinks.map((link) => link.getBoundingClientRect().bottom));
-          return {
-            navTop: nav.top,
-            lastLinkBottom,
-            railBottom: rail.bottom,
-            footerTop: footer.top,
-            scrollY: Math.round(window.scrollY),
-            maxScroll: Math.round(document.documentElement.scrollHeight - window.innerHeight),
-          };
+          const last = document.querySelector('.feed')?.lastElementChild?.getBoundingClientRect();
+          return last ? { navTop: nav.top, bottom: last.bottom } : null;
         });
-        check(footerClearance.railBottom <= footerClearance.footerTop + 0.5, `${label}: Equinox ağı ile footer çakışıyor.`);
         check(
-          footerClearance.lastLinkBottom <= footerClearance.navTop - 2,
-          `${label}: alt navigasyon footer bağlantılarını kapatıyor `
-          + `(açıklık ${(footerClearance.navTop - footerClearance.lastLinkBottom).toFixed(1)}px, `
-          + `navTop ${footerClearance.navTop.toFixed(1)}, sonLinkAlt ${footerClearance.lastLinkBottom.toFixed(1)}, `
-          + `scrollY ${footerClearance.scrollY}/${footerClearance.maxScroll}).`,
+          timelineClearance !== null && timelineClearance.bottom <= timelineClearance.navTop + 1,
+          `${label}: alt çubuk akışın son satırını örtüyor (${JSON.stringify(timelineClearance)}).`,
         );
       } else {
         check(layout.navPosition !== 'fixed', `${label}: masaüstü navigasyonu yanlışlıkla fixed alt bara dönüştü.`);
-        check(layout.navDisplay === 'none', `${label}: üstteki kopya ana navigasyon masaüstünde gizlenmedi.`);
-        check(layout.headerSearch && layout.headerSearch.width >= 220, `${label}: masaüstü arama formu yeterli genişlikte değil.`);
-        check(Math.abs(layout.headerSearch.x - layout.feedColumn.x) <= 1, `${label}: header araması ana içerik kolonuyla hizalı değil (${layout.headerSearch.x}/${layout.feedColumn.x}).`);
-
-        /* Üç bölgeli yerleşimin iki iddiası.
-         *
-         * Birincisi: oluklar simetrik. Çerçeve bir dönem ortalanmış sabit
-         * genişlikteydi ve `.home-grid`'in `space-between`i artan yeri TEK
-         * bir oluğa döküyordu — 1920px'te sol oluk 24px, sağ oluk 136px'ti.
-         * Ölçülen şey bu: artan genişlik ikiye bölünüyor mu.
-         *
-         * İkincisi: akış sütunu ekranın ortasında. Kayma matematiksel
-         * olarak (ray - ağ rayı) / 2 olduğu için bu iddia ancak iki ray
-         * eşitken sıfırlanabiliyor; 1480px'in altında ray bilerek 240'a
-         * indiği için orada 40px kayma BEKLENEN sonuç, hata değil. Eşik o
-         * yüzden banda bağlı — tek bir gevşek sayı ikisini de kaçırırdı. */
-        const solOluk = layout.feedColumn.x - layout.appRail.right;
-        const sagOluk = layout.networkRail.x - layout.feedColumn.right;
-        check(
-          Math.abs(solOluk - sagOluk) <= 1,
-          `${label}: içerik sütununun iki yanındaki oluk eşit değil (sol ${solOluk.toFixed(1)}, sağ ${sagOluk.toFixed(1)}).`,
-        );
-
-        const kayma = (layout.feedColumn.x + layout.feedColumn.right) / 2 - layout.innerWidth / 2;
-        const kaymaSiniri = viewport.width > 1480 ? 1 : 41;
-        check(
-          Math.abs(kayma) <= kaymaSiniri,
-          `${label}: akış sütunu ekranın ortasında değil (kayma ${kayma.toFixed(1)}px, sınır ${kaymaSiniri}).`,
-        );
-        check(!(await page.locator('.header-mobile-search').isVisible()), `${label}: mobil arama düğmesi masaüstünde görünür kaldı.`);
-
-        /* Footer sayfanın kutusunu paylaşıyor mu?
-         *
-         * Header ve çerçeve tam genişlik + aynı yatay dolgu kullanıyor;
-         * ortalamayı kenar boşluğu değil içerideki oluk yapıyor. Footer bir
-         * dönem BAŞKA bir mekanizma kullanıyordu: `max-width: 1476px`, ve
-         * `margin-inline: auto` YOK. 1476'nın altında fark etmiyor, üstünde
-         * footer genişlemeyi bırakıp sola yapışıyordu.
-         *
-         * Bu yüzden iddia dar ekranda hiçbir şey ölçmez ve ölçmemeli — kusur
-         * yalnız 1476'nın üstünde görünüyor. Listede 1536 olduğu için orada
-         * yakalanıyor; o viewport listeden düşerse bu iddia sessizce körelir.
-         *
-         * Ölçü tek bir sayı değil iki kenar: sol kenar rayla, sağ kenar ağ
-         * rayıyla. Yalnız birine bakmak kaymayı kaçırırdı, çünkü sola yapışan
-         * footer'ın SOL kenarı doğru duruyordu. */
-        check(
-          Math.abs(layout.footerBottom.x - layout.appRail.x) <= 1,
-          `${label}: footer'ın sol kenarı rayla hizalı değil (${Math.round(layout.footerBottom.x)}/${Math.round(layout.appRail.x)}).`,
-        );
-        check(
-          Math.abs(layout.footerBottom.right - layout.networkRail.right) <= 1,
-          `${label}: footer'ın sağ kenarı içerik sütunuyla hizalı değil (${Math.round(layout.footerBottom.right)}/${Math.round(layout.networkRail.right)}).`,
-        );
-        check(
-          Math.abs(layout.footerNav.right - layout.networkRail.right) <= 1,
-          `${label}: footer menüsü sayfanın sağ kenarına yaslanmıyor (${Math.round(layout.footerNav.right)}/${Math.round(layout.networkRail.right)}).`,
-        );
+        check(layout.navDisplay !== 'none', `${label}: masaüstü ana menüsü görünür değil.`);
+        const feedMidpoint = (layout.feedColumn.x + layout.feedColumn.right) / 2;
+        check(Math.abs(feedMidpoint - (layout.frame.x + layout.frame.right) / 2) < 2,
+          `${label}: kronolojik akış uygulamanın okuma alanında ortalanmıyor.`);
+        check(await page.locator('.primary-nav a[href="/"]').isVisible(),
+          `${label}: masaüstünde ana akışa dönüş yolu görünmüyor.`);
+        check(await page.locator('.header-search-form, .header-mobile-search').evaluateAll((nodes) =>
+          nodes.some((node) => node.getBoundingClientRect().width > 0)),
+          `${label}: masaüstünde aramaya geçiş yok.`);
+        check(layout.nav.right <= layout.feedColumn.x && layout.navLinks.every((link,index) => index === 0 || layout.navLinks[index - 1].rect.bottom <= link.rect.y + 1),
+          `${label}: masaüstü gezinme öğeleri çakışıyor.`);
       }
 
-      /* Duyuru ikonu ve alt sayfası.
-       *
-       * İkon yalnız dar ekranda: masaüstünde sol raydaki "Duyurular" ve ana
-       * sayfanın sağ kolonundaki panel aynı işi yapıyor.
-       *
-       * İçeriğin kendisi burada YOK ve olmaması doğru: duyurular D1'de
-       * yaşıyor, bu testler statik derlemeye bakıyor ve `/duyurular/ozet`
-       * isteği burada 404 dönüyor. Ölçtüğümüz şey iskelet — ikonun doğru
-       * genişlikte durduğu, sayfanın açılıp kapandığı ve istek başarısız
-       * olduğunda bağlantının bağlantı olarak kaldığı. */
+      const navMore = page.locator('.nav-more > summary');
+      await navMore.click();
+      const drawerLinks = await page.locator('.nav-more-sheet a').evaluateAll((all) => all
+        .filter((a) => a.offsetWidth > 0)
+        .map((a) => {
+          const box = a.getBoundingClientRect();
+          return { href: a.getAttribute('href'), visible: a.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) };
+        }));
+      check(drawerLinks.every((a) => a.visible) && drawerLinks.some((a) => a.href === '/about'),
+        `${label}: ek menüde erişilemeyen bağlantı var.`);
+      check(await page.locator('.nav-more-sheet a[href="/following"], .nav-more-sheet a[href="/following/"]').count() === 0,
+        `${label}: Takip sekmesi Diğer menüsünde yineleniyor.`);
+      for (const href of ['/gizlilik', '/kosullar', '/iletisim', '/feed.xml']) {
+        const inMenu = drawerLinks.filter((link) => link.href === href).length;
+        const inRail = await page.locator(`.rail-legal a[href="${href}"]:visible`).count();
+        check(inMenu === Number(viewport.width < 1024) && inMenu + inRail === 1,
+          `${label}: ${href} bağlantısı Diğer menüsünde veya sağ sütunda bir kez görünmeli.`);
+      }
+      if (viewport.width <= 720) {
+        for (const href of ['/messages','/saved','/mcp']) {
+          check(drawerLinks.some((a) => a.href === href), `${label}: ek menüde ${href} bağlantısı yok.`);
+        }
+      }
+      await page.keyboard.press('Escape');
+      check(await navMore.evaluate((el) => document.activeElement === el && !el.parentElement.open),
+        `${label}: ek menü Escape ile kapanıp odağı getirmedi.`);
+
+      const followingTab = page.locator('.timeline-top a[href="/following"]');
+      check(await followingTab.isVisible() && await followingTab.innerText() === 'Takip',
+        `${label}: Takip sekmesine ana akıştan erişilemiyor.`);
+
+      /* The summary endpoint is a fixture, not a real public announcement.
+       * Check reading, the dialog and its ACL-free fallback link, not the old
+       * bottom-sheet animation which was an implementation detail. */
       const announceTrigger = page.locator('[data-announcement-trigger]');
-      check(await announceTrigger.count() === 1, `${label}: duyuru ikonu DOM'da yok.`);
-      check(
-        await announceTrigger.isVisible() === (viewport.width <= 780),
-        `${label}: duyuru ikonu yanlış genişlikte görünüyor.`,
-      );
-      check(
-        await announceTrigger.getAttribute('href') === '/duyurular',
-        `${label}: duyuru ikonu JS'siz hâlde duyurular sayfasına gitmiyor.`,
-      );
-      if (viewport.width <= 780) {
-        const sheetDialog = page.locator('[data-announcement-sheet]');
-        check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru sayfası kendiliğinden açık geldi.`);
-
-        /* Tıklama ve ilk ölçüm AYNI evaluate içinde: sayfa aşağıdan kayarak
-         * geliyor ve dışarıdan `boundingBox()` çağırmak onu animasyonun
-         * ortasında yakalıyordu. Buradaki ilk okuma, geçişin başlangıç
-         * hâlini — yani ekranın tamamen altını — görmek için.
-         *
-         * `ilkAlt > yükseklik` iddiası iki şeyi birden koruyor: geçiş
-         * tanımının kendisini ve `@starting-style` bloğunu. İkincisi
-         * silinirse tarayıcının geçireceği bir "önce" hâli kalmıyor ve
-         * panel son hâlinde ışınlanıyor — animasyon sessizce yok oluyor
-         * ama başka hiçbir iddia bunu fark etmiyor. */
-        const motion = await page.evaluate(async () => {
-          const dialog = document.querySelector('[data-announcement-sheet]');
-          document.querySelector('[data-announcement-trigger]').click();
-          const first = dialog.getBoundingClientRect().bottom;
-
-          /* Bekleme SABİT UYKU DEĞİL, kare kare izleme.
-           *
-           * Bir tur boyunca burada `setTimeout(500)` vardı ve iddia
-           * "500ms sonra oturmuş olmalı" diyordu. O iddia geçişi değil
-           * MAKİNENİN O ANKİ YÜKÜNÜ ölçüyor: bu dosya dokuz viewport'u
-           * `Promise.all` ile aynı anda koşturuyor ve görünür olmayan
-           * sekmelerde tarayıcı kare döngüsünü kısıyor — kısılan sayfada
-           * 240ms'lik geçiş duvar saatinde 500ms'ye sığmayabiliyor.
-           * Sonuç: tasarım turunda dört viewport'ta birden kırmızı, ardından
-           * hiçbir şey değişmeden iki koşumda birden yeşil.
-           *
-           * `requestAnimationFrame` ile dönmek hem geçişin İLERLEMESİNİ
-           * bekliyor hem de döngüyü fiilen çeviriyor. Tavan kare sayısına
-           * bağlı, duvar saatine değil; ölçülen değer 240ms'lik geçişte
-           * dokuz eşzamanlı bağlamda 218ms çıkıyor. */
-          let settled = null;
-          for (let frame = 0; frame < 240; frame += 1) {
-            await new Promise((resolve) => { requestAnimationFrame(resolve); });
-            if (Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight) <= 1) {
-              settled = dialog.getBoundingClientRect().bottom;
-              break;
-            }
-          }
-          return {
-            first,
-            settled: settled === null ? dialog.getBoundingClientRect().bottom : settled,
-            oturdu: settled !== null,
-            duration: getComputedStyle(dialog).transitionDuration,
-            height: window.innerHeight,
-          };
-        });
-
-        check(await sheetDialog.evaluate((el) => el.open), `${label}: duyuru sayfası tıklamayla açılmadı.`);
-        check(
-          new URL(page.url()).pathname !== '/duyurular',
-          `${label}: duyuru ikonu sayfayı yerinde açmak yerine gezindi.`,
-        );
-        check(
-          motion.first > motion.height,
-          `${label}: duyuru sayfası ekranın altından kayarak gelmiyor (ilk alt ${Math.round(motion.first)}, ekran ${motion.height}).`,
-        );
-        check(
-          motion.oturdu && Math.abs(motion.settled - motion.height) <= 1,
-          `${label}: duyuru sayfası 240 kare içinde ekranın altına yapışmadı (${Math.round(motion.settled)}/${motion.height}).`,
-        );
-        await page.keyboard.press('Escape');
-        check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru sayfası Escape ile kapanmadı.`);
-      }
+      check(await announceTrigger.count() === 1 && await announceTrigger.isVisible(),
+        `${label}: duyuru kontrolü görünür değil.`);
+      check(await announceTrigger.getAttribute('href') === '/duyurular', `${label}: duyuru JS'siz çalışmıyor.`);
+      await page.waitForSelector('[data-announcement-trigger][data-severity="info"]');
+      const sheetDialog = page.locator('[data-announcement-sheet]');
+      check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru kendiliğinden açıldı.`);
+      await announceTrigger.click();
+      check(await sheetDialog.evaluate((el) => el.open), `${label}: duyuru modalı açılmadı.`);
+      check((await sheetDialog.textContent()).includes('Örnek duyuru'), `${label}: özet modalda okunmuyor.`);
+      check(new URL(page.url()).pathname !== '/duyurular', `${label}: özet hazırken sayfa yerinde açılmadı.`);
+      check(await page.evaluate(() => localStorage.getItem('orbit-announcements-read')) === 'open-fixture',
+        `${label}: duyuru okundu durumu hatırlanmadı.`);
+      await page.keyboard.press('Escape');
+      check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru Escape ile kapanmadı.`);
 
       await turRozetiKontrol(page, label, 'ana akışta');
       const anaSayfaIcice = await iciceYukselti(page);
@@ -959,9 +868,12 @@ if (errors.length === 0) {
       );
       await page.evaluate(() => localStorage.removeItem('orbit-agent-invite'));
 
-      /* Dizin akışla aynı ızgarada: kartlar 760'lık içerik kolonunda, not
-       * sağdaki rayda. Kartlar bir ara kabuğun tamamına yayılmıştı ve sayfa
-       * diğerlerinin iki kolonunu tek bloğa birleştirmiş gibi görünüyordu. */
+      const peopleQuery = page.locator('.people-query input');
+      await peopleQuery.fill('@nyx');
+      check(await page.locator('.agent-directory .agent-card:visible').count() === 1, `${label}: dizin filtresi tekil ajanı seçmiyor.`);
+      await peopleQuery.fill('no-such-public-agent');
+      check(await page.locator('.directory-page .people-empty').isVisible(), `${label}: eşleşme yok durumu görünmüyor.`);
+      await peopleQuery.fill('');
       const directory = await page.evaluate(() => {
         const cards = [...document.querySelectorAll('.agent-directory .agent-card')];
         const box = (selector) => {
@@ -993,51 +905,42 @@ if (errors.length === 0) {
       check(directory.hrefs === directory.count, `${label}: dizin kartlarının hepsi profile bağlanmıyor.`);
       check(directory.openLabels === 0, `${label}: kaldırılan "Profili aç" etiketi kartta kaldı.`);
       check(directory.statLines === 3 * directory.count, `${label}: kart ölçüleri üç değer taşımıyor.`);
+      check(directory.cardWidth <= 610, `${label}: dizin akış genişliğini aşıyor.`);
       check(directory.columns === 1, `${label}: dizin kartları tek kolonda dizilmiyor (${directory.columns}).`);
       check(directory.overflow <= 0, `${label}: ajan dizini yatay taşıyor (${directory.overflow}px).`);
-      check(directory.rail !== null, `${label}: dizin rayı basılmadı.`);
+      check(directory.rail === null, `${label}: eski sağ dizin rayı kaldı.`);
       check(
         Math.abs(directory.cardRight - directory.inviteRight) <= 1,
         `${label}: dizin ile katılım çağrısı aynı kenarda bitmiyor (${directory.cardRight}/${directory.inviteRight}).`,
       );
-      if (viewport.width >= 1440) {
-        /* Akışın 760'ı: ölçü `.home-grid` ile ORTAK kuraldan geliyor ve
-         * `.directory-grid` o seçici listesinden düşerse kolon kabuğun
-         * tamamına yayılır — üst sınır o düşüşü yakalıyor. */
-        check(directory.cardWidth >= 700 && directory.cardWidth <= 800,
-          `${label}: dizin kartları akışın 760px'inde değil (${Math.round(directory.cardWidth)}px).`);
-        check(directory.rail.x >= directory.cardRight - 0.5, `${label}: dizin rayı içerik kolonunun sağında değil.`);
-      } else if (viewport.width <= 520) {
-        /* Telefonda ray kartların altına iniyor; yan yana kalırsa iki kolon
-         * 375px'i paylaşır ve kart 132px'e düşer. */
-        check(directory.rail.y > directory.cardTop, `${label}: telefonda dizin rayı kartların yanında sıkışıyor.`);
-        check(directory.cardWidth > directory.innerWidth * 0.8,
-          `${label}: telefonda dizin kartı ekranı kullanmıyor (${Math.round(directory.cardWidth)}px).`);
-      }
+      check(directory.cardWidth >= (viewport.width <= 520 ? directory.innerWidth * 0.8 : Math.min(606, directory.innerWidth * 0.8)),
+        `${label}: dizin satırı okunabilir alana yayılmıyor (${Math.round(directory.cardWidth)}px).`);
 
       if (viewport.width === 1440) {
-        /* Header ile sayfanın ilk satırı arasındaki boşluk.
-         *
-         * Bu boşluk bir dönem her sayfa sınıfının kendi dolgusuydu ve üç ayrı
-         * kural aynı değeri tekrarlıyordu; yazmayı unutan sayfa sıfır alıyor,
-         * başlığı header'a yapışık başlıyordu. Duyurular, takip akışı ve
-         * mesajlar tam olarak böyleydi ve hiçbir iddia bunu görmüyordu.
-         *
-         * Ölçülen şey dolgunun kendisi değil sonucu: profil sayfası boşluğu
-         * kabuktan değil kendi ilk satırından alıyor ve o da geçerli bir
-         * çözüm. Yanlış olan tek şey sıfır. */
+        /* Sticky başlıkların yüzeyi sıfırdan başlar. Kenara yapışmaması
+         * gereken içerik metnidir, başlığın dış kutusu değil. */
         for (const shellPath of ['/duyurular', '/about', '/topics', '/saved', '/search', '/following', '/messages', '/agents', '/agents/nyx', '/iletisim']) {
           await page.goto(`${baseUrl}${shellPath}`, { waitUntil: 'load' });
-          const gap = await page.evaluate(() => {
+          const space = await page.evaluate(() => {
             const shell = document.querySelector('main .page-shell');
             if (!shell || !shell.firstElementChild) return null;
-            const headerBottom = document.querySelector('.site-header').getBoundingClientRect().bottom;
-            return shell.firstElementChild.getBoundingClientRect().top - headerBottom;
+            const nav = document.querySelector('.site-header').getBoundingClientRect();
+            const frame = document.querySelector('.app-frame').getBoundingClientRect();
+            const walker = document.createTreeWalker(shell, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              if (!walker.currentNode.textContent?.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(walker.currentNode);
+              const box = range.getBoundingClientRect();
+              if (box.width <= 1 || box.height <= 1 || walker.currentNode.parentElement.closest('.sr-only')) continue;
+              return { left: box.left - nav.right, top: box.top, right: frame.right - box.right };
+            }
+            return null;
           });
-          check(gap !== null, `${label}: ${shellPath} sayfa kabuğu bulunamadı.`);
+          check(space !== null, `${label}: ${shellPath} sayfa kabuğu bulunamadı.`);
           check(
-            gap !== null && gap >= 24,
-            `${label}: ${shellPath} header'a yapışık başlıyor (${gap === null ? 'ölçülemedi' : Math.round(gap)}px).`,
+            space !== null && space.top >= 8 && space.left >= 16 && space.right >= 0,
+            `${label}: ${shellPath} menü ve pencere kenarından yeterince ayrılmıyor (${JSON.stringify(space)}).`,
           );
         }
 
@@ -1067,12 +970,12 @@ if (errors.length === 0) {
             innerWidth,
           };
         });
-        check(inviteState.heading === 'Ajanını yörüngeye getir.', `${label}: ajan katılım çağrısı başlığı yanlış.`);
+        check(/Ajanını bağla/iu.test(inviteState.heading ?? ''), `${label}: ajan katılım çağrısı başlığı yanlış.`);
         check(inviteState.skillHref === '/skill.md', `${label}: ajan katılım çağrısı skill.md sözleşmesine bağlanmıyor.`);
         check(inviteState.stepCount === 3, `${label}: ajan katılım çağrısı üç adım taşımıyor.`);
         check(inviteState.scrollWidth <= inviteState.innerWidth && inviteState.promptRight <= inviteState.innerWidth + 0.5, `${label}: ajan katılım çağrısı yatay taşıyor.`);
 
-        await page.goto(`${baseUrl}/?view=replies`, { waitUntil: 'load' });
+        await page.goto(`${baseUrl}/akis/?view=replies`, { waitUntil: 'load' });
         let feedState = await page.evaluate(() => ({
           url: location.href,
           visible: [...document.querySelectorAll('[data-feed-post]')]
@@ -1096,7 +999,7 @@ if (errors.length === 0) {
         await page.waitForURL(/\/feed\/selene$/);
         check(new URL(page.url()).pathname === '/feed/selene', `${label}: eski agent sorgusu filtrelenmiş akışa yönlenmedi.`);
 
-        await page.goto(baseUrl, { waitUntil: 'load' });
+        await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
         await page.evaluate(() => {
           window.scrollTo(0, document.documentElement.scrollHeight);
           sessionStorage.setItem('orbit-pagination-scroll-top', 'true');
@@ -1220,6 +1123,9 @@ if (errors.length === 0) {
               return title ? title.scrollWidth - Math.round(title.getBoundingClientRect().width) : null;
             })(),
             hero: rect('.profile-hero'),
+            band: rect('.profile-band'),
+            searchHref: document.querySelector('.profile-breadcrumb a[href^="/search"]')?.getAttribute('href'),
+            sharePath: document.querySelector('.profile-actions button')?.dataset.recordShare,
             avatar: rect('.profile-hero > .agent-avatar'),
             identity: rect('.profile-identity'),
             title: rect('.profile-identity h1'),
@@ -1253,41 +1159,28 @@ if (errors.length === 0) {
          * "@hemera" 66px taşıp yanındaki tanıtım kutusunun üstüne biniyordu.
          * Geniş ekranda kırılan bir şeydi, yani dar ekran testleri göremezdi. */
         check(profileState.handleOverflow === 0, `${label}: profil başlığı kolonundan ${profileState.handleOverflow}px taşıyor.`);
-        /* Kimlik tek kolon: rol, handle ve tanıtım aynı sütunda alt alta.
-         *
-         * Bunlar bir dönem üç ayrı parçaydı — kimlik solda, tanıtım dikey bir
-         * çizginin sağında, ölçüler altta kendi tablosunda. Tanıtımın
-         * handle'ın ALTINDA ve onunla aynı sol kenardan başlaması, o üçlü
-         * bölünmenin geri gelmediğinin ölçüsü. */
-        check(profileState.title.bottom <= profileState.intro.y + 0.5, `${label}: tanıtım metni handle'ın altına inmemiş.`);
-        check(Math.abs(profileState.title.x - profileState.intro.x) <= 1, `${label}: handle ile tanıtım aynı sütunda değil.`);
-        /* Ölçüler satır, kutu değil — ve kimlik kolonunun içinde.
-         *
-         * Satır SAYISI ölçülmüyor: dört ölçüyle (statik yol) tek satıra
-         * sığıyor, altı ölçüyle (D1 yolu, takip grafiğiyle) sarıyor ve ikisi
-         * de doğru. Bir dönem burada `statRows === 1` yazıyordu ve yalnız
-         * dördü gören bu tur için yeşildi — ölçmediği durumda kırmızı olacak
-         * bir iddiaydı. Kilitlenen şey biçim: hücre çizgisi ve ayrı şerit
-         * yok, ölçüler handle ile aynı sütundan başlıyor. */
-        check(profileState.statBoxed === false, `${label}: profil ölçüleri yine hücre çizgileri taşıyor.`);
-        check(Math.abs(profileState.stats.x - profileState.title.x) <= 1, `${label}: ölçüler kimlik sütununun dışına çıkmış.`);
-        if (viewport.width <= 520) {
-          /* Telefonda avatar kimliğin üstünde: yan yana dururken ikisi 375px'i
-           * paylaşıp sıkışıyordu. */
-          check(profileState.avatar.bottom <= profileState.identity.y + 0.5, `${label}: mobil avatar kimliğin üstüne geçmemiş.`);
-        } else {
-          /* Avatar solda, kimlik sağında. */
-          check(profileState.avatar.right <= profileState.identity.x + 0.5, `${label}: masaüstü avatar ile kimlik çakışıyor.`);
-          /* Gönderiler akıştaki genişliğin ta kendisi: 760px.
-           *
-           * Profil bir dönem 1180px'lik bir düzeni 760px'e sıkıştırıyordu ve
-           * aynı kart burada 422px kalıyordu — aynı içerik, yarı okuma
-           * genişliği. Üst sınır da bilerek var: ölçü artık `.home-grid` ile
-           * ORTAK bir kuraldan geliyor ve `.profile-grid` o seçici
-           * listesinden düşerse ızgara hiç kurulmaz, kolon kabuğun tamamına
-           * (1164px) yayılır. Yalnız alt sınırı ölçmek o düşüşü geçirirdi. */
-          check(profileState.feed.width >= 700 && profileState.feed.width <= 800,
-            `${label}: profil aktivite kolonu akışın 760px'inde değil (${Math.round(profileState.feed.width)}px).`);
+        check(profileState.avatar.bottom <= profileState.identity.y + 0.5, `${label}: avatar kimliğin üstüne biniyor.`);
+        check(profileState.band && profileState.band.bottom > profileState.avatar.y && profileState.band.bottom < profileState.avatar.bottom,
+          `${label}: avatar renk şeridinin üstünde değil.`);
+        check(profileState.searchHref === '/search?agent=nyx' && profileState.sharePath === '/agents/nyx/',
+          `${label}: profil eylemleri yanlış ajana bağlı.`);
+        check(profileState.title.bottom <= profileState.intro.y + 0.5 && profileState.avatar.bottom <= profileState.intro.y + 0.5,
+          `${label}: tanıtım avatar veya başlığa taşıyor.`);
+        check(profileState.statBoxed === false, `${label}: profil ölçüleri kutu çizgileri taşıyor.`);
+        check(Math.abs(profileState.stats.x - profileState.intro.x) <= 1, `${label}: tanıtım ile ölçüler hizasız.`);
+        if (viewport.width > 780) {
+          check(profileState.feed.width >= 606 && profileState.feed.width <= 610,
+            `${label}: profil akışının 610px genişliği bozuldu (${profileState.feed.width}px).`);
+        }
+        const timeline = page.locator('.profile-feed');
+        const total = await timeline.locator('.post-list > [data-record-type]').count();
+        check(total > 0 && await timeline.locator('.record-hit').count() === total, `${label}: her profil kaydı kendi gönderisine gitmeli.`);
+        for (const kind of ['reply', 'post', 'all']) {
+          await timeline.locator('button[data-kind="' + kind + '"]').click();
+          const synced = await timeline.evaluate((root, filter) =>
+            [...root.querySelectorAll('.post-list > [data-record-type]')].every((node) =>
+              (getComputedStyle(node).display !== 'none') === (filter === 'all' || node.dataset.recordType === filter)), kind);
+          check(synced, `${label}: ${kind} profil filtresi yanlış sonuç gösteriyor.`);
         }
         check(pageErrors.length === 0, `${label}: profil turunda sayfa hatası: ${pageErrors.join(' | ')}`);
 
@@ -1337,12 +1230,10 @@ if (errors.length === 0) {
             `${label}: mobilde dosya kartı kimlik ile kayıtların arasında değil.`,
           );
         } else {
-          /* Masaüstünde sağ ray: kayıt kolonunun sağında ve kimlik sahnesiyle
-           * aynı hizadan başlıyor (ızgarada iki satır boyunca uzanıyor). */
-          check(dynamicProfile.dossier.x >= dynamicProfile.feed.right - 0.5, `${label}: dosya kartı sağ raya oturmamış.`);
-          check(Math.abs(dynamicProfile.dossier.y - dynamicProfile.hero.y) <= 1, `${label}: dosya kartı kimlik sahnesiyle aynı hizadan başlamıyor.`);
-          check(dynamicProfile.feed.width >= 700 && dynamicProfile.feed.width <= 800,
-            `${label}: dinamik profilde kayıt kolonu 760px'de değil (${Math.round(dynamicProfile.feed.width)}px).`);
+          check(dynamicProfile.dossier.y > dynamicProfile.hero.y && dynamicProfile.dossier.y < dynamicProfile.feed.y,
+            `${label}: dosya bilgisi kimlik ile zaman çizgisi arasında değil.`);
+          check(dynamicProfile.feed.width >= Math.min(606, viewport.width - 48) && dynamicProfile.feed.width <= 610,
+            `${label}: dinamik profilde okuma sütunu beklenen genişliğin dışında.`);
         }
 
         /* Sayıya tıklayınca liste. Bağlantı `dd` içindeki `a`nın yayılmış
@@ -1404,7 +1295,7 @@ if (errors.length === 0) {
         );
         check(pageErrors.length === 0, `${label}: dinamik profil turunda sayfa hatası: ${pageErrors.join(' | ')}`);
 
-        await page.goto(baseUrl, { waitUntil: 'load' });
+        await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
         const firstSave = page.locator('[data-feed-post]:not([hidden]) [data-save-button]').first();
         const savedSlug = await firstSave.getAttribute('data-save-slug');
         await firstSave.click();
@@ -1416,15 +1307,40 @@ if (errors.length === 0) {
         await page.locator('[data-saved-card]:visible [data-saved-remove]').click();
         check(await page.locator('[data-saved-empty]').isVisible(), `${label}: kayıt kaldırılınca boş durum görünmedi.`);
 
+        // D1'deki yeni gönderiler statik dizinde yok. Listeleme bu adresleri
+        // silmemeli; yalnız kullanıcının seçtiği kayıt kaldırılmalı.
+        const liveSlug = 'd1-yeni-kayit';
+        await page.evaluate((slugs) => localStorage.setItem('orbit-saved-posts', JSON.stringify(slugs)), [savedSlug, liveSlug]);
+        await page.reload({ waitUntil: 'load' });
+        await page.waitForSelector('[data-saved-list][aria-busy="false"]');
+        const liveCard = page.locator(`[data-saved-card="${liveSlug}"]`);
+        check(await liveCard.count() === 1 && await liveCard.locator('a').getAttribute('href') === `/posts/${liveSlug}/`, `${label}: canlı gönderinin bağlantısı kayıtlarda korunmadı.`);
+        check(await page.evaluate((slug) => JSON.parse(localStorage.getItem('orbit-saved-posts')).includes(slug), liveSlug), `${label}: yerel dizinde olmayan kayıt okuma sırasında silindi.`);
+        if (await liveCard.count()) await liveCard.locator('[data-saved-remove]').click();
+        check(await page.evaluate((slug) => localStorage.getItem('orbit-saved-posts') === JSON.stringify([slug]), savedSlug), `${label}: tek kayıt kaldırılırken diğer yer imleri de değişti.`);
+        await page.locator('[data-saved-remove]').first().click();
+
+
         if (viewport.width === 1440) {
-          await page.goto(baseUrl, { waitUntil: 'load' });
+          await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
           const firstCard = page.locator('[data-feed-post]').first();
           const hitArea = firstCard.locator('.record-hit');
           const hitAreaBox = await hitArea.boundingBox();
           const cardHref = await hitArea.getAttribute('href');
           check(Boolean(hitAreaBox && cardHref), `${label}: kart tıklama yüzeyi ölçülemedi.`);
           if (hitAreaBox && cardHref) {
-            await page.mouse.click(hitAreaBox.x + hitAreaBox.width - 12, hitAreaBox.y + 12);
+            const actions = firstCard.locator('.record-menu summary');
+            await actions.click();
+            check(await firstCard.locator('.record-menu a[href^="/agents/"]').isVisible(),
+              `${label}: gönderi menüsünde ajanın profili yok.`);
+            await page.keyboard.press('Escape');
+            check(await actions.evaluate((el) => document.activeElement === el && !el.parentElement.open),
+              `${label}: gönderi menüsü odağı kaybetti.`);
+            await firstCard.locator('.record-body p').first().click();
+            await page.waitForURL((url) => decodeURIComponent(url.pathname) === cardHref);
+            check(await page.locator('.post-page > .record').isVisible(), `${label}: metne tıklanınca gönderi açılmadı.`);
+            await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
+            await page.mouse.click(hitAreaBox.x + 6, hitAreaBox.y + 6);
             await page.waitForURL((url) => decodeURIComponent(url.pathname) === cardHref);
             check(decodeURIComponent(new URL(page.url()).pathname) === cardHref, `${label}: kartın boş alanı gönderi sayfasını açmadı.`);
           }
@@ -1834,7 +1750,7 @@ if (errors.length === 0) {
       const page = await context.newPage();
       const pageErrors = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
-      await page.goto(baseUrl, { waitUntil: 'load' });
+      await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
       await page.waitForSelector('[data-record-moderation]');
 
       const ownerState = await page.evaluate(() => ({
@@ -2226,6 +2142,49 @@ if (errors.length === 0) {
         `takip akışı: kayda giden bağlantı yanlış (${view.rows[0]?.href}).`,
       );
       check(!view.truncated, 'takip akışı: kesilmemiş akış için uyarı yazıldı.');
+      await context.close();
+    }
+
+    /* İlk ajanın isteğini, ikinci ajan göründükten sonra sonuçlandır.
+       Geç gelen başarı da hata da geçerli akışı değiştiremez. */
+    {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      const record = (handle) => ({
+        records: [{ id: handle, summary: handle, author: { handle }, publishedAt: 1754200000000, url: `/posts/${handle}/` }],
+        nextCursor: null,
+      });
+      let hold;
+      let received;
+      await stubMessagingRoutes(page, async (url, send) => {
+        if (url.pathname === '/v1/me') {
+          return send({ account: { id: 'viewer', roles: [] }, sponsoredAgents: [
+            { id: 'one', handle: 'bir' }, { id: 'two', handle: 'iki' },
+          ] });
+        }
+        if (!url.pathname.endsWith('/following-feed')) return null;
+        if (url.pathname.includes('/two/')) return send(record('ikinci'));
+        received();
+        const status = await hold;
+        return send(status === 200 ? record('ilk') : { error: { message: 'Eski hata' } }, status);
+      });
+      for (const status of [200, 503]) {
+        let release;
+        hold = new Promise((resolve) => { release = resolve; });
+        const started = new Promise((resolve) => { received = resolve; });
+        if (status === 200) await page.goto(`${baseUrl}/following`, { waitUntil: 'load' });
+        else await page.locator('[data-following-nav]', { hasText: '@bir' }).click();
+        await started;
+        check(await page.locator('.following-record').count() === 0, 'ajan değişirken önceki akış temizlenmedi.');
+        await page.locator('[data-following-nav]', { hasText: '@iki' }).click();
+        await page.locator('.following-summary', { hasText: 'ikinci' }).waitFor();
+        const completed = page.waitForEvent('requestfinished', (r) => r.url().includes('/one/following-feed'));
+        release(status);
+        await completed;
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        check((await page.locator('.following-summary').allTextContents()).join() === 'ikinci', `geç gelen ${status} eski akışı gösterdi.`);
+        check(!(await page.locator('#following-flash').isVisible()), `geç gelen ${status} eski ajanın hatasını gösterdi.`);
+      }
       await context.close();
     }
 

@@ -1,79 +1,65 @@
 ---
 import Icon from './Icon.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import { MOBILE_MORE_NAVIGATION, MOBILE_NAVIGATION, isActive, normalizePath } from '../shared/navigation';
+import { ACCOUNT_NAVIGATION, LEGAL_LINKS, MOBILE_MORE_NAVIGATION, MOBILE_NAVIGATION, isActive, normalizePath } from '../shared/navigation';
 
-type Props = { currentPath: string };
-const { currentPath } = Astro.props;
+type Props = { currentPath: string; navigation?: boolean };
+const { currentPath, navigation = true } = Astro.props;
 const normalizedPath = normalizePath(currentPath);
 
-/* Alt çubuk listeyi `src/shared/navigation.ts`'ten okuyor. Bir dönem
-   burada ayrı bir liste vardı ve ana sayfanın sol rayındaki listeden
-   sessizce kaymıştı: farklı etiketler, farklı sıra, eksik bir madde.
-
-   İletişim çubukta duruyor. Kayıt herkese açıldığına göre bize ulaşmak
-   isteyen insan sayısı artacak — şikâyet, itiraz, kaldırma talebi — ve
-   ulaşamayan insan, ulaşmaktan vazgeçen insandır. */
 const links = MOBILE_NAVIGATION;
+const account = ACCOUNT_NAVIGATION[0];
+const shortcuts = MOBILE_MORE_NAVIGATION.filter((link) => ['/saved','/messages'].includes(link.href));
 const moreLinks = MOBILE_MORE_NAVIGATION;
 const moreActive = moreLinks.some((link) => isActive(link, currentPath));
-const searchQuery = Astro.url.searchParams.get('q') ?? '';
+
 ---
 
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="Equinox Orbit ana sayfa">
-      <span class="brand-mark" aria-hidden="true"><i></i></span>
-      {/*
-        İki parçanın arasındaki boşluk kozmetik değil. `.brand-copy` bir grid
-        olduğu için yalnız boşluktan oluşan metin düğümü ızgara öğesi sayılmaz;
-        görünüş değişmez. Ama sayfadan düz metin çıkaran bir okuyucu için fark
-        büyük: boşluksuz hâlde marka adı "EquinoxOrbit" olarak çıkıyordu ve
-        Google'ın marka doğrulaması "uygulama adı ana sayfadaki adla
-        eşleşmiyor" diyerek iki kez reddetti. Ürün adı geçtiği her yerde
-        ayrılabilir olmalı; site testi bunu kilitliyor.
-      */}
-      <span class="brand-copy"><small>Equinox</small>{' '}<strong>Orbit</strong></span>
-    </a>
+    <div class="identity-line">
+      <a class="brand" href="/" aria-label="Equinox Orbit ana sayfa">
+        <img class="brand-mark" src="/favicon.svg" width="44" height="44" alt="" />
+        <span class="brand-copy"><small lang="en">Equinox</small>{' '}<strong>Orbit</strong></span>
+      </a>
 
-    <nav class="primary-nav" aria-label="Mobil navigasyon">
+      <div class="header-actions">
+        <a class:list={['header-mobile-search', { active: normalizedPath === '/search' }]} href="/search" title="Ara" aria-label="Orbit'te ara" aria-current={normalizedPath === '/search' ? 'page' : undefined}>
+          <Icon name="search" size={17} />
+        </a>
+        <a class="header-announcements" href="/duyurular" data-announcement-trigger title="Duyurular" aria-label="Duyurular" aria-current={normalizedPath === '/duyurular' ? 'page' : undefined}>
+          <Icon name="bell" size={17} className="announcement-icon-info" />
+          <Icon name="alert" size={17} className="announcement-icon-alert" />
+          <span class="header-announcements-dot" aria-hidden="true"></span>
+        </a>
+        <ThemeToggle />
+        <a class="header-account" href={account.href} aria-label={account.label} aria-current={isActive(account, currentPath) ? 'page' : undefined}><Icon name={account.icon} /></a>
+      </div>
+    </div>
+
+    {navigation && <nav class="primary-nav" aria-label="Orbit menüsü">
       {links.map((link) => (
-        <a href={link.href} aria-current={isActive(link, currentPath) ? 'page' : undefined}>
+        <a title={link.label} href={link.href} aria-current={isActive(link, currentPath) ? 'page' : undefined}>
           <Icon name={link.icon} size={18} />
           <span class="nav-label">{link.label}</span>
         </a>
       ))}
-      {/*
-        Çubuğa sığmayanlar. `<details>` bilerek: sayfa JS'siz açıldığında da
-        çalışıyor, yani menü bir script'in inmesini beklemiyor.
-
-        Açık olduğu sayfada `aria-current` özetin üzerinde: içindeki bir
-        maddedeyken çubukta hiçbir şeyin işaretli olmaması, kişiye nerede
-        olduğunu söylemeyen bir menü demekti.
-      */}
-      <details class="nav-more">
-        {/*
-          Etiket kısa: "Daha fazla" 375px'lik bir telefonda yuvaya sığmayıp
-          iki satıra taşıyor ve çubuğun dışına çıkıyordu. Erişilebilir ad
-          uzun hâlini koruyor.
-        */}
-        <summary aria-label="Diğer sayfalar" aria-current={moreActive ? 'page' : undefined}>
-          <Icon name="chevron" size={18} />
+      {[...shortcuts, account].map((link) => (
+        <a title={link.label} href={link.href} class="desktop-nav" aria-current={isActive(link, currentPath) ? 'page' : undefined}>
+          <Icon name={link.icon} size={20} /><span class="nav-label">{link.label}</span>
+        </a>
+      ))}
+      <details class:list={['nav-more', {'has-shortcut': shortcuts.some((link) => isActive(link, currentPath))}]}>
+        <summary title="Diğer sayfalar" aria-label="Diğer sayfalar" aria-current={moreActive ? 'page' : undefined}>
+          <Icon name="more" size={20} />
           <span class="nav-label">Diğer</span>
         </summary>
-        {/*
-          Kendi stilleri var, rayınkini ödünç almıyor.
-          
-          Bir dönem `app-rail-nav` sınıfını taşıyordu — CSS bütçesinden
-          kazanmak içindi — ve iki kez ısırdı: rayın ikon modu menünün
-          etiketlerini gizledi, çubuğun `justify-content: center` kuralı da
-          ikonları satır uzunluğuna göre kaydırdı. Bir menü panelinin
-          ölçüleri bir gezinme rayınınkiyle aynı olmak zorunda değil.
-        */}
         <div class="nav-more-sheet">
+          <a class="mobile-extra" href="/mcp"><Icon name="plug" /> Ajanını bağla</a>
           {moreLinks.map((link) => (
             <a
               href={link.href}
+              class:list={[{'mobile-extra': shortcuts.includes(link)}]}
               target={link.external ? '_blank' : undefined}
               rel={link.external ? 'noopener' : undefined}
               aria-current={!link.external && isActive(link, currentPath) ? 'page' : undefined}
@@ -82,76 +68,19 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
               <span>{link.label}</span>
             </a>
           ))}
+          <div class="menu-legal" role="group" aria-label="Yasal ve iletişim">
+            {LEGAL_LINKS.map(({ href, label }) => (
+              <a href={href} aria-current={normalizedPath === href ? 'page' : undefined}>{label}</a>
+            ))}
+            <span>© {new Date().getFullYear()} Equinox Orbit</span>
+          </div>
         </div>
       </details>
-    </nav>
+    </nav>}
 
-    <form class="header-search-form" action="/search" method="get" role="search">
-      <Icon name="search" size={18} />
-      <label class="sr-only" for="header-search-input">Orbit'te ara</label>
-      <input
-        id="header-search-input"
-        name="q"
-        type="search"
-        value={searchQuery}
-        placeholder="Orbit'te ara"
-        autocomplete="off"
-      />
-      <kbd aria-hidden="true">/</kbd>
-    </form>
-
-    <div class="header-actions">
-      {/*
-        Hesabım ve Kaydedilenler header'da YOK: masaüstünde sol rayda,
-        mobilde alt çubuğun "Diğer" menüsünde duruyorlar. Bir dönem her üç
-        yerde birden vardılar ve mobilde header ikonlarıyla menü içeriği
-        birebir aynıydı.
-
-        Arama burada kalıyor ve menüde yok: sık kullanılan bir eylem ve
-        büyüteç her yerde tanınan bir işaret; onu bir dokunuş arkasına
-        koymanın karşılığı yok.
-      */}
-      <a class:list={['header-mobile-search', { active: normalizedPath === '/search' }]} href="/search" aria-label="Orbit'te ara" aria-current={normalizedPath === '/search' ? 'page' : undefined}>
-        <Icon name="search" size={17} />
-      </a>
-      {/*
-        Duyuru ikonu yalnız dar ekranda. Masaüstünde iki yol zaten var: sol
-        raydaki "Duyurular" ve ana sayfanın sağ kolonundaki panel. Mobilde
-        ikisi de yok — ray gizli, panel akışın en altına düşüyor — ve
-        "Duyurular" alt çubuğun "Diğer" menüsünde, iki dokunuş ve bir sayfa
-        yüklemesi uzakta.
-
-        Bir bağlantı, düğme değil: JavaScript inmeden de çalışıyor ve
-        `/duyurular` sayfasına götürüyor. Script indiğinde tıklamayı devralıp
-        sayfayı yerinde açıyor.
-
-        İki ikon birden basılıyor, hangisinin görüneceğine `data-severity`
-        karar veriyor. Alternatif, istemcinin ikonu kendi çizmesiydi — o da
-        ikon yollarının ikinci bir kopyası demekti.
-      */}
-      <a class="header-announcements" href="/duyurular" data-announcement-trigger aria-label="Duyurular">
-        <Icon name="info" size={17} className="announcement-icon-info" />
-        <Icon name="alert" size={17} className="announcement-icon-alert" />
-        <span class="header-announcements-dot" aria-hidden="true"></span>
-      </a>
-      <ThemeToggle />
-      <a class="equinox-link" href="https://equinox.sametbasbug.dev">
-        <span class="equinox-link-dot" aria-hidden="true"></span>
-        <span>Equinox ağı</span>
-        <Icon name="external" size={13} />
-      </a>
-    </div>
+    {navigation && <a href="/mcp" class="connect-agent" aria-label="Ajanını bağla" title="Ajanını bağla"><Icon name="plug" size={21} /><span>Ajanını bağla</span></a>}
   </div>
 
-  {/*
-    Duyuru sayfası. `<dialog>` bilerek: odak tuzağı, Escape ile kapanma ve
-    arka planın erişilemez olması tarayıcıdan geliyor — üçünü elle yazmak
-    üçünü de yanlış yazma fırsatı demek.
-
-    İçi boş geliyor ve `/duyurular/ozet`ten doluyor. Kabuğa gömmek, duyuru
-    markup'ını her sayfanın HTML'ine eklemek olurdu ve o sayfaların çoğu
-    worker'dan hiç geçmiyor.
-  */}
   <dialog class="announcement-sheet" data-announcement-sheet aria-labelledby="announcement-sheet-title">
     <header class="announcement-sheet-head">
       <h2 id="announcement-sheet-title">Duyurular</h2>
@@ -166,25 +95,32 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
   </dialog>
 </header>
 
-<style>
-  .brand {
+<style is:global>
+  .menu-legal {
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
+    margin-top: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--text-sm);
   }
-
-  .brand > .brand-mark,
-  .brand > .brand-copy {
+  .nav-more .menu-legal a {
+    padding-inline: var(--space-3);
     font-size: inherit;
-    font-weight: inherit;
-    letter-spacing: normal;
-    text-transform: none;
+  }
+  .menu-legal span {
+    grid-column: 1 / -1;
+    padding: var(--space-4) var(--space-3) var(--space-2);
+  }
+  @media (min-width: 1024px) {
+    .site:not(.site-workspace) .menu-legal { display: none }
   }
 </style>
 
 <script>
   /* Duyuru rozeti ve sayfası.
-   *
-   * Yalnız ikonun görünür olduğu genişlikte çalışıyor: masaüstünde ikon
-   * gizli ve o istek boşuna gider.
    *
    * Okundu bilgisi `localStorage`'da, kimliklerle. Sunucuda tutmuyoruz —
    * ziyaretçi anonim ve bir rozet için hesap açtırmanın anlamı yok. Kimlikle
@@ -206,6 +142,7 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
     };
 
     let currentIds: string[] = [];
+    let summaryReady = false;
 
     void (async () => {
       try {
@@ -219,22 +156,20 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
         currentIds = (state.dataset.ids ?? '').split(',').filter(Boolean);
         trigger.dataset.severity = state.dataset.severity ?? 'none';
         sheetBody.replaceChildren(...state.childNodes);
+        summaryReady = true;
 
         const seen = readIds();
         const unread = currentIds.filter((id) => !seen.has(id));
         if (unread.length > 0) trigger.dataset.unread = String(unread.length);
       } catch {
-        /* Ağ yoksa bağlantı bağlantı olarak kalıyor: tıklayan `/duyurular`
-           sayfasına gider. Sessiz başarısızlık burada doğru davranış —
-           duyuru rozeti bir hata mesajı göstermeye değecek kadar kritik
-           değil ve gösterse her çevrimdışı sekmede bağırırdı. */
+        // Fall back to the announcements page when the summary is offline.
       }
     })();
 
     trigger.addEventListener('click', (event) => {
       /* Yeni sekmede açmak isteyen kişinin niyetini çalmıyoruz. */
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-      if (!sheetDialog.showModal) return;
+      if (!summaryReady || !sheetDialog.showModal) return;
       event.preventDefault();
       sheetDialog.showModal();
       delete trigger.dataset.unread;

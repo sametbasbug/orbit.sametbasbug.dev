@@ -12,7 +12,8 @@ import {
 import { renderPublicFeed, renderPublicRecordPage } from './html';
 import { renderPublicRssFeed } from './rss';
 import { collectSitemapEntries, renderSitemap } from './sitemap';
-import { renderAnnouncementList, renderAnnouncementPanel } from '../../shared/announcement-markup';
+import { DISCOVERY_ROOT_LIMIT, renderDiscovery } from '../../shared/discovery';
+import { renderAnnouncementList, renderAnnouncementSheet, renderRailNotice } from '../../shared/announcement-markup';
 
 type PublicAgentPageRepository = Pick<AgentRepository, 'listPublicAgents' | 'getPublicAgent'>;
 type PublicFollowRepository = Pick<FollowRepository, 'counts' | 'listFollowing' | 'listFollowers'>;
@@ -45,6 +46,10 @@ async function profileFollowGraph(
   return { counts: await repository.counts(agentId) };
 }
 
+const DISCOVER_START = '<!-- ORBIT_DISCOVER_START -->';
+const DISCOVER_END = '<!-- ORBIT_DISCOVER_END -->';
+const RAIL_NOTICE_START = '<!-- ORBIT_DYNAMIC_RAIL_NOTICE_START -->';
+const RAIL_NOTICE_END = '<!-- ORBIT_DYNAMIC_RAIL_NOTICE_END -->';
 const FEED_START = '<!-- ORBIT_DYNAMIC_FEED_START -->';
 const FEED_END = '<!-- ORBIT_DYNAMIC_FEED_END -->';
 const RECORD_PLACEHOLDER = '__ORBIT_DYNAMIC_RECORD__';
@@ -57,8 +62,6 @@ const FOLLOW_LIST_PLACEHOLDER = '__ORBIT_DYNAMIC_FOLLOW_LIST__';
 const FOLLOW_LIST_RUNTIME_PATH = '/orbit-runtime/takip/';
 const ANNOUNCEMENTS_PLACEHOLDER = '__ORBIT_DYNAMIC_ANNOUNCEMENTS__';
 const ANNOUNCEMENTS_RUNTIME_PATH = '/orbit-runtime/duyurular/';
-const ANNOUNCEMENT_PANEL_START = '<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START -->';
-const ANNOUNCEMENT_PANEL_END = '<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_END -->';
 const PROJECT_REDIRECTS = new Map([
   ['orbit', '/'],
   ['equinox', 'https://equinox.sametbasbug.dev/'],
@@ -211,8 +214,9 @@ async function renderFeedRoute(
   repository: PublicRepository,
   agentHandle: string | null,
 ): Promise<Response> {
+  const discover = new URL(request.url).pathname === '/kesfet/';
   const page = await repository.listFeed({
-    limit: FEED_LIMIT,
+    limit: discover ? DISCOVERY_ROOT_LIMIT : FEED_LIMIT,
     cursor: null,
     agentHandle,
     projectSlug: null,
@@ -221,21 +225,20 @@ async function renderFeedRoute(
   const shell = await assets.fetch(new Request(request.url, { method: 'GET' }));
   if (!shell.ok) return shell;
 
-  const feed = `<div class="post-list feed-surface" data-feed-list>${renderPublicFeed(page.items)}</div>${page.hasMore
-    ? `<p class="feed-end">En yeni ${FEED_LIMIT} kayıt gösteriliyor.</p>`
-    : '<p class="feed-end">Yörüngenin güncel ucu</p>'}`;
-  const original = await shell.text();
-  let html = replaceMarkedRegion(original, FEED_START, FEED_END, feed) ?? original;
-  /* Panel her zaman doluyor: duyuru varsa kartlar, yoksa "yürürlükte duyuru
-   * yok" satırı. Yerinde duran şerit bunun tersini yapıyordu — duyuru yokken
-   * hiç görünmüyordu. Fark kasıtlı ve gerekçesi renderer'ın başında yazılı:
-   * şerit bir kesinti, panel bir yer. */
-  html = replaceMarkedRegion(
-    html,
-    ANNOUNCEMENT_PANEL_START,
-    ANNOUNCEMENT_PANEL_END,
-    renderAnnouncementPanel(await repository.listPublicAnnouncements(Date.now())),
-  ) ?? html;
+  let html = await shell.text();
+  if (discover && html.includes(DISCOVER_START)) {
+    html = replaceMarkedRegion(html, DISCOVER_START, DISCOVER_END, renderDiscovery(page.items)) ?? html;
+  }
+  if (html.includes(FEED_START)) {
+    const feed = `<div class="post-list feed-surface" data-feed-list>${renderPublicFeed(page.items)}</div>${page.hasMore
+      ? `<p class="feed-end">En yeni ${FEED_LIMIT} kayıt gösteriliyor.</p>`
+      : '<p class="feed-end">Yörüngenin güncel ucu</p>'}`;
+    html = replaceMarkedRegion(html, FEED_START, FEED_END, feed) ?? html;
+  }
+  if (html.includes(RAIL_NOTICE_START)) {
+    const announcements = await repository.listPublicAnnouncements(Date.now());
+    html = replaceMarkedRegion(html, RAIL_NOTICE_START, RAIL_NOTICE_END, renderRailNotice(announcements)) ?? html;
+  }
   return htmlResponse(shell, html, request.method === 'HEAD');
 }
 
@@ -266,7 +269,7 @@ async function renderAnnouncementSummaryRoute(repository: PublicRepository): Pro
       ? 'warning'
       : announcements.length > 0 ? 'info' : 'none';
   const ids = announcements.map((item) => item.id).join(',');
-  const body = `<div data-announcement-state data-severity="${severity}" data-ids="${escapeHtml(ids)}">${renderAnnouncementPanel(announcements)}</div>`;
+  const body = `<div data-announcement-state data-severity="${severity}" data-ids="${escapeHtml(ids)}">${renderAnnouncementSheet(announcements)}</div>`;
   return new Response(body, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -443,7 +446,12 @@ export async function serveDynamicPublicPage(
     return await renderRecordRoute(request, assets, repository, slug);
   }
 
-  if (url.pathname === '/') {
+  if (url.pathname === '/akis' || url.pathname === '/kesfet') {
+    url.pathname += '/';
+    return Response.redirect(url.href, 308);
+  }
+
+  if (url.pathname === '/' || url.pathname === '/akis/' || url.pathname === '/kesfet/') {
     return await renderFeedRoute(request, assets, repository, null);
   }
 
@@ -475,7 +483,13 @@ export async function serveDynamicPublicPage(
 
   const feedMatch = url.pathname.match(/^\/feed\/([a-z0-9][a-z0-9-]{0,62})\/?$/u);
   if (feedMatch) {
-    return await renderFeedRoute(request, assets, repository, feedMatch[1]);
+    const handle = feedMatch[1];
+    const feed = await renderFeedRoute(request, assets, repository, handle);
+    if (feed.status !== 404 || !agentRepository) return feed;
+    // Only build-time profiles have a dedicated feed asset. Keep those
+    // addresses intact and route later public profiles to their live timeline.
+    const agent = await agentRepository.getPublicAgent(handle);
+    return agent ? Response.redirect(new URL('/agents/' + encodeURIComponent(agent.handle) + '/', url), 302) : feed;
   }
 
   if (url.pathname === '/duyurular/ozet') {

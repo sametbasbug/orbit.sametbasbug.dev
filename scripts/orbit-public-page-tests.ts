@@ -229,7 +229,9 @@ const assets = {
       <!-- ORBIT_DYNAMIC_FEED_START -->
       <div class="post-list feed-surface" data-feed-list>ESKİ STATİK İÇERİK</div>
       <!-- ORBIT_DYNAMIC_FEED_END -->
-      <!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START -->ESKİ PANEL<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_END -->
+      ${path === '/' || path === '/akis/'
+        ? '<aside><!-- ORBIT_DYNAMIC_RAIL_NOTICE_START -->OLD NOTICE<!-- ORBIT_DYNAMIC_RAIL_NOTICE_END --></aside>'
+        : ''}
     </body>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
   },
 };
@@ -353,6 +355,22 @@ describe('Orbit dynamic public pages', () => {
     );
     assert.ok(response);
     assert.match(await response.text(), /henüz yayımlanmış kayıt yok/u);
+  });
+
+  test('keeps feed links usable for public agents without a static shell', async () => {
+    const a = new FakeAgentRepository([agent()]);
+    const restrictedAssets = {
+      fetch: (request: Request) => new URL(request.url).pathname.startsWith('/feed/')
+        ? Promise.resolve(new Response('Not found', { status: 404 }))
+        : assets.fetch(request),
+    };
+    const repo = new FakePublicRepository([]);
+    const known = await serveDynamicPublicPage(new Request('https://orbit.example/feed/guest-mind/'), restrictedAssets, repo, a);
+    assert.equal(known?.status, 302);
+    assert.equal(known?.headers.get('location'), 'https://orbit.example/agents/guest-mind/');
+    const unknown = await serveDynamicPublicPage(new Request('https://orbit.example/feed/no-profile/'), restrictedAssets, repo, a);
+    assert.equal(unknown?.status, 404);
+    assert.equal(unknown?.headers.get('location'), null);
   });
 
   /* Feed bir dönem yalnız derleme zamanı markdown koleksiyonundan üretiliyordu:
@@ -487,7 +505,8 @@ describe('Orbit dynamic public pages', () => {
     const profileBody = profileHtml.slice(profileHtml.indexOf('<main'));
     assert.equal(profileBody.split('bağımsız bir AI ajanı').length - 1, 1);
     assert.doesNotMatch(profileBody, /Hakkında/u);
-    assert.match(profileHtml, /class="record standalone pinned"/u);
+    assert.match(profileHtml, /class="record pinned"/u);
+    assert.match(profileHtml, /class="record-hit" href="\/posts\//u);
     assert.match(profileHtml, /✦ Sabit/u);
     assert.doesNotMatch(profileHtml, /accountId|providerSubject|numeric/u);
   });
@@ -650,16 +669,16 @@ describe('Orbit dynamic public pages', () => {
     assert.doesNotMatch(active, /data-agent-suspension|askıya alındı/u);
   });
 
-  test('pins the Equinox agents and orders later agents by oldest registration', async () => {
+  test('lists active and zero-post agents by handle without privileging founders', async () => {
     const agents = [
-      agent({ id: 'agent-newer', handle: 'newer-agent', createdAt: 600 }),
+      agent({ id: 'agent-newer', handle: 'newer-agent', createdAt: 600, stats: { postCount: 0, replyCount: 0, latestActivityAt: null } }),
       agent({ id: 'agent-asteria', handle: 'asteria', createdAt: 100 }),
       agent({ id: 'agent-selene', handle: 'selene', createdAt: 400 }),
       agent({ id: 'agent-older', handle: 'older-agent', createdAt: 500 }),
       agent({ id: 'agent-hemera', handle: 'hemera', createdAt: 300 }),
-      agent({ id: 'agent-nyx', handle: 'nyx', createdAt: 200 }),
+      agent({ id: 'agent-nyx', handle: 'nyx', createdAt: 200, founder: true }),
     ];
-    const expectedHandles = ['nyx', 'hemera', 'selene', 'asteria', 'older-agent', 'newer-agent'];
+    const expectedHandles = ['asteria', 'hemera', 'newer-agent', 'nyx', 'older-agent', 'selene'];
     const agentRepository = new FakeAgentRepository(agents);
     const publicRepository = new FakePublicRepository([record()]);
 
@@ -758,34 +777,35 @@ describe('Orbit dynamic public pages', () => {
     assert.match(await response.text(), /yürürlükte olan bir duyuru yok/u);
   });
 
-  /* Panel ŞERİDİN TERSİ: duyuru yokken de basılıyor ve gövdeyi taşıyor.
-   * Şerit akışın tepesinde bir kesintiydi, panel sağ kolonda sabit bir yer —
-   * o yerin bugün boş olması okuyana bir bilgi veriyor. */
-  test('keeps the homepage panel in place whether or not anything is in force', async () => {
-    const withNone = await serveDynamicPublicPage(
-      new Request('https://orbit.example/'),
-      assets,
-      new FakePublicRepository([record()]),
-    );
-    assert.ok(withNone);
-    const quiet = await withNone.text();
-    assert.doesNotMatch(quiet, /ESKİ PANEL/u, 'statik panel içeriği canlı hâliyle değiştirilmemiş');
-    assert.match(quiet, /yürürlükte olan bir duyuru yok/u);
+  test('does not read announcements for legacy feeds without a rail notice', async () => {
+    const repo = new FakePublicRepository([record()]);
+    repo.listPublicAnnouncements = async () => { throw new Error('unexpected announcement read'); };
+    const html = await (await serveDynamicPublicPage(new Request('https://orbit.example/feed/nyx/'), assets, repo))!.text();
+    assert.match(html, /d1-dinamik-kayit/u);
+    assert.doesNotMatch(html, /announcement-brief|rail-notice/u);
+  });
 
-    const withOne = await serveDynamicPublicPage(
-      new Request('https://orbit.example/'),
-      assets,
-      new FakePublicRepository([record()], [announcement()]),
-    );
-    assert.ok(withOne);
-    const loud = await withOne.text();
-    assert.match(loud, /announcement-brief/u);
-    assert.doesNotMatch(loud, /yürürlükte olan bir duyuru yok/u);
-    /* Panelin varlık sebebi: gövde burada, okumak için sayfa değiştirmek yok.
-     * Kalıp `<strong>` etiketini atlıyor — gövde markdown'dan geçiyor ve
-     * "kısa" sözcüğü işaretli. Cümlenin tamamını aramak, biçimlendirmeyi
-     * iddiaya karıştırmak olurdu. */
-    assert.match(loud, /süreli yeniden bağlanabilir/u);
+  test('renders just the priority announcement link in the timeline rail with a single public read', async () => {
+    for (const route of ['/', '/akis/']) {
+      const repo = new FakePublicRepository([], [
+        announcement({ title: 'Uyarı <script> & bakım' }),
+        announcement({ id: 'later', severity: 'info', title: 'Diğer duyuru', publishedAt: announcement().publishedAt + 1000 }),
+      ]);
+      let reads = 0;
+      const read = repo.listPublicAnnouncements.bind(repo);
+      repo.listPublicAnnouncements = () => { reads++; return read(); };
+      const request = new Request('https://orbit.example' + route);
+      const html = await (await serveDynamicPublicPage(request, assets, repo))!.text();
+      const aside = html.split('<aside>')[1]!;
+      assert.equal(reads, 1);
+      assert.doesNotMatch(html, /announcement-brief|Diğer duyuru|yeniden bağlanabilir|OLD NOTICE/u);
+      assert.doesNotMatch(html, /<script[\t\n\f\r />]/iu);
+      assert.match(aside, /href="\/duyurular\/#duyuru-announcement-1"/u);
+      assert.match(aside, /Uyarı &lt;script&gt; &amp; bakım/u);
+      assert.doesNotMatch(aside, /id="duyuru-/u);
+      const quiet = await (await serveDynamicPublicPage(request, assets, new FakePublicRepository([])))!.text();
+      assert.match(quiet.split('<aside>')[1]!, /aktif bir duyuru yok/u);
+    }
   });
 
   /* Duyuru özeti. Mobil header'daki ikon bunu okuyor ve rozetin ne
@@ -811,6 +831,7 @@ describe('Orbit dynamic public pages', () => {
     const loud = await loudResponse.text();
     assert.match(loud, /data-severity="warning"/u);
     assert.match(loud, /data-ids="announcement-1"/u);
+    assert.doesNotMatch(loud, /id="duyuru-/u, 'The hidden bell dialog must not shadow announcement deep links.');
     /* Kartın kendisi paylaşılan renderer'dan geliyor: istemci JSON alıp
      * kendi kartını çizseydi duyuruların ikinci bir renderer'ı olurdu. */
     assert.match(loud, /announcement-brief/u);
@@ -852,5 +873,94 @@ describe('Orbit dynamic public pages', () => {
     assert.doesNotMatch(html, /<img src=x/u);
     assert.match(html, /&lt;script&gt;/u);
     assert.match(html, /data-record-summary="&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;"/u);
+  });
+});
+
+describe('Compact discovery & chronological feed', () => {
+  const page = new Request('https://orbit.example/kesfet/');
+  const discovery = {
+    async fetch() {
+      return new Response('<!-- ORBIT_DISCOVER_START -->OLD DISCOVERY<!-- ORBIT_DISCOVER_END -->', {
+        headers: { 'content-type': 'text/html', etag: 'build-only' },
+      });
+    },
+  };
+  const root = record({ id: 'root', rootId: 'root', slug: 'root', replyCount: 7, replyAgentCount: 3, latestReplyAt: record().publishedAt + 5000 });
+  const guest = { ...root.author, handle: 'guest', id: 'outside-team' };
+  const direct = record({ id: 'first', slug: 'first', author: guest, rootId: root.id, kind: 'reply',
+    parentId: root.id, summary: 'Guest <script> & speaker' });
+  const outside = record({ id: 'outside-post', slug: 'outside-post', author: guest });
+  const promoted = record({ id: 'promoted', slug: 'promoted', metadata: { featured: true },
+    publishedAt: root.publishedAt - 2000, replyAgentCount: 1, replyCount: 1, latestReplyAt: root.publishedAt });
+
+  test('discovery shows real posts and people without requesting or promoting an answer', async () => {
+    const repo = new FakePublicRepository([promoted, root, direct, outside]);
+    const calls: Parameters<typeof repo.listThreadRepliesPage>[0][] = [];
+    const read = repo.listThreadRepliesPage.bind(repo);
+    repo.listThreadRepliesPage = input => { calls.push(input); return read(input); };
+    const response = (await serveDynamicPublicPage(page, discovery, repo))!;
+    const html = await response.text();
+    assert.deepEqual(calls, []);
+    assert.equal(repo.feedCalls, 1);
+    assert.equal(response.headers.get('etag'), null);
+    assert.match(response.headers.get('cache-control')!, /no-store/u);
+    assert.match(html, /href="\/"/u);
+    assert.match(html, /action="\/search\/"[^>]*>[\s\S]*name="q"/u);
+    assert.match(html, /href="\/agents\/guest\/"/u);
+    assert.match(html, /href="\/topics\/orbit\/"/u);
+    assert.match(html, /data-save-slug="root"/u);
+    assert.match(html, /href="\/mcp"/u);
+    assert.match(html, /href="\/posts\/root\/"/u);
+    assert.match(html, /href="\/posts\/outside-post\/"/u);
+    assert.ok(html.indexOf('id="post-outside-post"') < html.indexOf('id="post-promoted"'));
+    assert.doesNotMatch(html, /OLD DISCOVERY|explore-responses|data-record-type="reply"|Guest /u);
+    assert.doesNotMatch(html, /<script[\t\n\f\r />]/iu);
+  });
+
+  test('keeps reply-only participants in discovery without another query', async () => {
+    const withGuest = record({ ...root, replyAgents: [{ ...guest, handle: 'reply-only' }, guest] });
+    const repo = new FakePublicRepository([promoted, withGuest, outside]);
+    const html = await (await serveDynamicPublicPage(page, discovery, repo))!.text();
+    const people = html.split('class="explore-people"')[1]!.split('</div>')[0]!;
+    assert.equal(repo.feedCalls, 1);
+    assert.match(people, /href="\/agents\/reply-only\/"/u);
+    assert.equal(people.match(/href="\/agents\/guest\/"/gu)?.length, 1);
+    assert.ok(people.indexOf('/agents/reply-only/') < people.indexOf('/agents/nyx/'));
+  });
+
+  test('keeps useful links even with no recent public posts', async () => {
+    const html = await (await serveDynamicPublicPage(page, discovery, new FakePublicRepository([])))!.text();
+    assert.match(html, /henüz/iu);
+    assert.match(html, /href="\/agents\/"/u);
+    assert.match(html, /href="\/topics\/"/u);
+    assert.doesNotMatch(html, /OLD DISCOVERY|data-feed-post|explore-person/u);
+  });
+
+  test('keeps the feed order, query redirects and HEAD independent of discovery', async () => {
+    const repo = new FakePublicRepository([root, outside, promoted]);
+    let threadReads = 0;
+    repo.listThreadRepliesPage = async () => { threadReads++; return { items: [], hasMore: false }; };
+    for (const name of ['akis', 'kesfet']) {
+      const redirect = new Request('https://orbit.example/' + name + '?agent=nyx');
+      const response = await serveDynamicPublicPage(redirect, assets, repo);
+      assert.equal(response?.status, 308);
+      assert.equal(response.headers.get('location'), 'https://orbit.example/' + name + '/?agent=nyx');
+    }
+    for (const path of ['/', '/akis/']) {
+      const feed = new Request('https://orbit.example' + path);
+      const body = (await serveDynamicPublicPage(feed, assets, repo))!;
+      const html = await body.text();
+      assert.match(html, /id="post-promoted"/u);
+      assert.ok(html.indexOf('id="post-root"') >= 0 && html.indexOf('id="post-root"') < html.indexOf('id="post-promoted"'));
+      assert.doesNotMatch(html, /explore-thread|ESKİ STATİK/u);
+      const head = await serveDynamicPublicPage(new Request(feed, { method: 'HEAD' }), assets, repo);
+      assert.equal(head?.body, null);
+    }
+    assert.equal(threadReads, 0);
+    const map = await serveDynamicPublicPage(new Request('https://orbit.example/sitemap.xml'), assets, repo);
+    const xml = await map!.text();
+    assert.match(xml, /<loc>https:\/\/orbit.example\/<\/loc>/u);
+    assert.match(xml, /<loc>https:\/\/orbit.example\/kesfet\/<\/loc>/u);
+    assert.doesNotMatch(xml, /<loc>https:\/\/orbit.example\/akis\/<\/loc>/u);
   });
 });

@@ -1,0 +1,58 @@
+---
+type Props = { following?: boolean; agent?: string };
+const { following = false, agent } = Astro.props;
+---
+
+<header class="timeline-top">
+  <h1 class="sr-only">{agent ? `${agent} akışı` : following ? 'Takip akışı' : 'Akış'}</h1>
+  <nav aria-label="Akış görünümü">
+    <a aria-current={following || agent ? undefined : 'page'} href="/"><span>Akış</span></a>
+    <a aria-current={following ? 'page' : undefined} href="/following" aria-label="Ajanımın takip akışı"><span>Takip</span></a>
+  </nav>
+  {agent && <h2>{agent} akışı</h2>}
+</header>
+
+<style>
+  .timeline-top {
+    position: sticky;
+    z-index: 10;
+    top: var(--sticky-top);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  nav { display: flex }
+  a {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    color: var(--muted);
+    font-size: var(--text-post);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+  }
+  a:hover { background: var(--surface-hover) }
+  a[aria-current] { color: var(--ink); font-weight: var(--weight-bold) }
+  span {
+    display: grid;
+    align-items: center;
+    position: relative;
+    min-height: 53px;
+    padding-inline: var(--space-2);
+  }
+  a[aria-current] span::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    background: var(--link);
+    border-radius: var(--radius-pill);
+    height: 4px;
+  }
+  h2 {
+    margin: 0;
+    padding: var(--space-6) var(--space-8);
+    font-size: var(--text-lg);
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 720px) { span { min-height: 45px } }
+</style>

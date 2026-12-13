@@ -18,7 +18,7 @@ const olderPage = currentPage < totalPages ? currentPage + 1 : undefined;
   <nav class="pagination" aria-label={label} data-pagination>
     <div class="pagination-direction pagination-newer">
       {newerPage ? (
-        <a href={paginationPath(basePath, newerPage)} rel="prev" data-pagination-link>
+        <a href={newerPage === 1 && basePath === '/' ? '/akis' : paginationPath(basePath, newerPage)} rel="prev" data-pagination-link>
           <Icon name="arrow-left" size={16} />
           <span><small>Önceki sayfa</small><strong>Daha yeni</strong></span>
         </a>

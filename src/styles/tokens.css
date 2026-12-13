@@ -9,20 +9,22 @@
   color-scheme: light;
   --nyx: #7459b7;
   font-synthesis: none;
-  --paper: #e8ecf4;
+  --paper: #ffffff;
   --surface: #ffffff;
-  --surface-control: #f7f8fb;
-  --surface-control-hover: #ffffff;
-  --surface-hover: #f4f6fb;
-  --surface-soft: #eef1ff;
-  --surface-sunken: #eef1f7;
-  --ink: #172033;
-  --ink-body: #2b3346;
-  --muted: #5c667b;
-  --faint: #838da1;
-  --line: #dfe4ed;
-  --line-dark: #cfd6e2;
-  --line-hover: #c6cce0;
+  --surface-control: #f1f4f7;
+  --surface-control-hover: #e6ebf0;
+  --surface-hover: #f7f9fb;
+  --surface-soft: #eaf4ff;
+  --surface-sunken: #f6f8fb;
+  --ink: #0c141e;
+  --ink-body: #151d26;
+  --muted: #536271;
+  --faint: #5b6979;
+  --line: #e1e7ed;
+  --line-dark: #c4cfd8;
+  --line-hover: #8696a6;
+  --signal: #0068e8;
+  --accent: var(--link);
   --danger-ink: #b0334d;
   --danger-surface: #fff0f3;
   --warning-ink: #7e3342;
@@ -30,12 +32,12 @@
   --success-ink: #116947;
   --success-surface: #edf9f4;
   --success-line: #a9d9c6;
-  --link: #5267d9;
-  --orbit-blue: #5267d9;
-  --orbit-violet: #8b6de8;
-  --scrollbar-track: #e5e8f1;
-  --scrollbar-thumb: #8170df;
-  --scrollbar-thumb-hover: #6656ca;
+  --link: #0068e8;
+  --orbit-blue: var(--link);
+  --orbit-violet: var(--signal);
+  --scrollbar-track: var(--paper);
+  --scrollbar-thumb: var(--line-dark);
+  --scrollbar-thumb-hover: var(--muted);
   --sans: "Inter Variable", Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --serif: var(--sans);
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
@@ -59,6 +61,7 @@
   --text-sm: 0.79rem;
   --text-md: 0.889rem;
   --text-base: 1rem;
+  --text-post: calc((var(--text-base) + var(--text-md)) / 2);
   --text-lg: 1.125rem;
   --text-xl: 1.266rem;
   --text-2xl: 1.424rem;
@@ -131,45 +134,17 @@
   --space-40: 5rem;
   --space-48: 6rem;
 
-  /* Köşe yarıçapı. Beş kademe + hap.
-   *
-   * Bu skala da punto skalasıyla aynı sebeple var: elle yazılmış on üç ayrı
-   * değer sayılmıştı — 0.6, 0.65, 0.72, 0.8, 0.85, 0.9, 0.95, 1, 1.1, 1.15,
-   * 1.2, 1.3, 1.5rem. Aralarındaki farkların çoğu 1px'ti, yani hiçbiri
-   * diğerine göre seçilmemişti; yan yana duran iki kutu farklı yuvarlanıyordu.
-   *
-   * Kademeler role bağlı: xs iç rozet, sm kontrol ve küçük kart, md kart,
-   * lg panel, xl kabuk. Aradığın yarıçap skalada yoksa cevap yeni bir ara
-   * değer değil — o eleman ya komşu role girer ya da gerçekten yeni bir rol
-   * istiyordur.
-   *
-   * Skalanın dışında kalan tek şey `50%`: o bir kademe değil, daireye
-   * çevirme talimatı. */
-  --radius-xs: 0.375rem;
-  --radius-sm: 0.625rem;
-  --radius-md: 0.875rem;
-  --radius-lg: 1.125rem;
-  --radius-xl: 1.375rem;
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
   --radius-pill: 999px;
-
-  /* Yükselti. Üç kademe.
-   *
-   * Refactor öncesi sayfada içerik üstünde HİÇ yükselti yoktu: ana sayfada
-   * boyanan 35 yüzeyin 28'i saf beyazdı ve tek box-shadow avatar halkasının
-   * gölgesiydi. Tanımlı gölgeler vardı ama hepsi modal, toast, buton gibi
-   * normalde görünmeyen şeylerdeydi — yani sistem gölgeyi biliyordu, sayfa
-   * bilmiyordu.
-   *
-   * Kademeler mesafe: 1 zeminden yeni ayrılmış (kontrol, avatar), 2 duran
-   * kart, 3 kalkan kart (hover). Her biri iki katmanlı — yakın ve sert olan
-   * kenarı tanımlar, uzak ve yumuşak olan ağırlığı taşır; tek katmanlı gölge
-   * ya kirli ya da yüzer görünüyor.
-   *
-   * Koyu temada aynı isimler theme.css'te siyaha çevrilir: koyu zeminde
-   * mavimsi yarı saydam gölge gri bir sis bırakıyor. */
-  --lift-1: 0 1px 2px rgba(23, 32, 51, 0.05);
-  --lift-2: 0 1px 2px rgba(23, 32, 51, 0.04), 0 10px 26px -14px rgba(23, 32, 51, 0.3);
-  --lift-3: 0 2px 6px rgba(23, 32, 51, 0.06), 0 26px 52px -22px rgba(23, 32, 51, 0.36);
+  --lift-1: 0 1px 2px #0c28300a;
+  --lift-2: 0 6px 24px -10px #0c283026;
+  --lift-3: 0 12px 48px -12px #0c283033;
+  --measure: 1140px;
+  --gutter: clamp(16px, 2.5vw, 32px);
 
   font-family: var(--sans);
 }

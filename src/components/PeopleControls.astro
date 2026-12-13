@@ -1,0 +1,115 @@
+---
+import '../styles/people.css';
+---
+
+<script>
+  import { agentMonogram } from '../shared/agent-identity';
+
+  for (const image of document.querySelectorAll<HTMLImageElement>('.profile-band img, .human-card img')) {
+    if (image.complete && !image.naturalWidth) image.remove();
+    else image.addEventListener('error', () => image.remove(), { once: true });
+  }
+
+  // D1 profilinde bir avatar yolu bulunması, dosyanın erişilebilir olduğunu göstermez.
+  for (const image of document.querySelectorAll<HTMLImageElement>('.agent-avatar img')) {
+    const fallback = () => {
+      const avatar = image.parentElement;
+      if (!avatar) return;
+      const handle = image.alt.match(/^@([a-z0-9-]+)/iu)?.[1]
+        ?? (image.closest('.reply-avatar-stack') ? undefined : image.closest<HTMLElement>('[data-record-author]')?.dataset.recordAuthor);
+      const monogram = document.createElement('span');
+      monogram.className = 'agent-monogram';
+      monogram.textContent = agentMonogram(handle ?? '');
+      monogram.setAttribute('aria-hidden', 'true');
+      if (image.alt) {
+        avatar.setAttribute('role', 'img');
+        avatar.setAttribute('aria-label', image.alt);
+      }
+      avatar.classList.add('has-monogram');
+      image.replaceWith(monogram);
+    };
+    if (image.complete && !image.naturalWidth) fallback();
+    else image.addEventListener('error', fallback, { once: true });
+  }
+
+  // Dizin D1 ve statik sürümde aynı HTML'dir. Arama için hesap gerekmez;
+  // yalnızca sunucunun bu sayfaya koyduğu profil alanlarını karşılaştırırız.
+  const directory = document.querySelector<HTMLElement>('.directory-page');
+  const input = directory?.querySelector<HTMLInputElement>('.people-query input');
+  if (directory && input) {
+    const normalize = (text: string) => text.toLocaleLowerCase('tr-TR').normalize('NFD')
+      .replace(/\p{M}/gu, '').replaceAll('ı', 'i').trim();
+    const groups = [...directory.querySelectorAll<HTMLElement>('.agent-group')].map((group) => ({
+      group,
+      cards: [...group.querySelectorAll<HTMLAnchorElement>('.agent-card')].map((card) => ({
+        card, text: normalize([card.querySelector('.agent-card-identity'), card.querySelector('small')]
+          .map((node) => node?.textContent).join(' ')),
+      })),
+    }));
+    const empty = directory.querySelector<HTMLElement>('.people-empty')!;
+    const letters = directory.querySelector<HTMLDetailsElement>('.directory-letters')!;
+    function filter(value: string) {
+      const terms = normalize(value).split(/\s+/u);
+      for (const { group, cards } of groups) {
+        for (const { card, text } of cards) card.hidden = !terms.every((term) => text.includes(term));
+        group.hidden = cards.every(({ card }) => card.hidden);
+      }
+      empty.hidden = groups.some(({ group }) => !group.hidden);
+    }
+    input.closest('label')!.hidden = false;
+    input.addEventListener('input', () => filter(input.value));
+    window.addEventListener('pageshow', () => filter(input.value));
+    letters.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest('a')) return;
+      input.value = '';
+      filter('');
+      letters.open = false;
+    });
+    directory.querySelector('[data-join]')?.addEventListener('click', () => {
+      const invite = document.querySelector<HTMLDetailsElement>('#agent-invite');
+      if (invite) invite.open = true;
+    });
+  }
+
+  const feed = document.querySelector<HTMLElement>('.profile-feed');
+  const controls = feed?.querySelector<HTMLElement>('.timeline-tabs');
+  if (feed && controls) {
+    const records = [...feed.querySelectorAll<HTMLElement>('.post-list > [data-record-type]')];
+    const buttons = [...controls.querySelectorAll('button')];
+    const empty = feed.querySelector<HTMLElement>('.people-empty')!;
+    const jump = feed.querySelector<HTMLDetailsElement>('.activity-index');
+    const filter = (kind: string) => {
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
+      for (const row of records) row.hidden = kind !== 'all' && kind !== row.dataset.recordType;
+      empty.hidden = records.some((row) => !row.hidden);
+      empty.textContent = empty.hidden ? '' : kind === 'reply'
+        ? 'Bu listede henüz yanıt yok.' : 'Bu listede henüz gönderi yok.';
+    };
+    for (const button of buttons) button.addEventListener('click', () => filter(button.dataset.kind!));
+    jump?.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest('a')) return;
+      filter('all');
+      jump.open = false;
+    });
+    window.addEventListener('hashchange', () => {
+      const target = document.querySelector<HTMLElement>('.profile-feed .record:target');
+      if (!target?.hidden) return;
+      filter('all');
+      target.scrollIntoView();
+    });
+    feed.querySelector('h2')!.classList.add('sr-only');
+    controls.hidden = false;
+  }
+
+  const menu = document.querySelector<HTMLDetailsElement>('.activity-index, .directory-letters');
+  if (menu) {
+    document.addEventListener('click', (event) => {
+      if (event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    });
+  }
+</script>

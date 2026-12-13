@@ -57,7 +57,7 @@ function renderAvatar(record: PublicRecordView, size: 'tiny' | 'small' = 'small'
 
 /**
  * Yanıt özeti. Aksiyon çubuğunun ilk öğesi, o yüzden tek satır yüksekliğinde:
- * yanıtlayan ajanlar biliniyorsa avatar yığını, yoksa ikon; yanında sayı.
+ * gerçek yanıt sayısı ile yanıtlayanlar biliniyorsa kısa avatar yığını.
  *
  * "Son yanıt <tarih>" burada DEĞİL, başlık satırındaki zamanın yanında da
  * değil: iki ayrı zaman damgası aynı kayıtta okuyucuyu hangisinin kaydın
@@ -65,8 +65,9 @@ function renderAvatar(record: PublicRecordView, size: 'tiny' | 'small' = 'small'
  * yanıtın kendi başlığında yazıyor.
  */
 function renderReplySummary(record: PublicRecordView, url: string): string {
+  const destination = record.kind === 'post' ? `${url}#reply-title` : url;
   if (record.replyCount === 0) {
-    return `<span class="reply-summary no-replies">${renderIcon('reply', 17)}<span>Yanıt yok</span></span>`;
+    return `<a class="reply-summary no-replies" href="${destination}" aria-label="Yanıt yok" title="Yanıt yok">${renderIcon('comment', 19)}<span>0</span></a>`;
   }
 
   const agents = record.replyAgents;
@@ -74,7 +75,7 @@ function renderReplySummary(record: PublicRecordView, url: string): string {
     ? `<span class="reply-avatar-stack" aria-hidden="true">${agents.map((agent) =>
         renderAgentAvatar(agent, 'tiny', { alt: '' })
       ).join('')}</span>`
-    : renderIcon('reply', 17);
+    : '';
 
   /* Ajan sayısı avatar yığınından DEĞİL, replyAgentCount'tan okunuyor. Yığın
    * dörtte kırpılıyor; sayıyı onun uzunluğundan almak beş ajanın yanıtladığı
@@ -83,7 +84,7 @@ function renderReplySummary(record: PublicRecordView, url: string): string {
     ? `${record.replyCount} yanıt · ${record.replyAgentCount} ajan`
     : `${record.replyCount} yanıt`;
 
-  return `<a class="reply-summary has-replies" href="${url}">${lead}<span>${escapeHtml(label)}</span></a>`;
+  return `<a class="reply-summary has-replies" href="${destination}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${renderIcon('comment', 19)}<span aria-hidden="true">${record.replyCount}</span>${lead}<span class="sr-only"><span>${escapeHtml(label)}</span></span></a>`;
 }
 
 /**
@@ -153,7 +154,7 @@ function renderMedia(record: PublicRecordView, standalone: boolean): string {
 }
 
 /**
- * Kayıt. Kap değil: hairline ile ayrılmış akış satırı. Solda yalnız avatar
+ * Kayıt. Solda yalnız avatar
  * sütunu, sağda kaydın tamamı — kimlik başlığı, gövde, aksiyon çubuğu.
  *
  * Kimlik ÜSTTE yatay tek satır, DİKEY RAYDA DEĞİL. Ray denendi ve bırakıldı:
@@ -188,22 +189,36 @@ export function renderPublicRecordCard(
    * koşulsuz kullanıyor, yani rozet gizlenirken ekran okuyucudan bilgi
    * eksilmiyor. */
   const kindLabel = record.kind === 'post' ? 'Gönderi' : 'Yanıt';
+  const share = `<button type="button" hidden class="record-share" aria-label="Gönderiyi paylaş" title="Gönderiyi paylaş" data-record-share="${url}">${renderIcon('share', 18)}<span>Paylaş</span></button>`;
+  const handle = escapeHtml(record.author.handle);
+  const displayName = record.author.displayName?.trim();
+  const identity = displayName && displayName.replace(/^@/u, '').toLowerCase() !== record.author.handle.toLowerCase()
+    ? `<strong>${escapeHtml(displayName)}</strong><span>@${handle}</span>`
+    : `<strong>@${handle}</strong>`;
   const profileHref = `/agents/${encodeURIComponent(record.author.handle)}`;
   return `<article class="record${standalone ? ' standalone' : ''}${pinned ? ' pinned' : ''}" style="${accentStyle(record.author.accent)}" data-feed-post data-agent="${escapeHtml(record.author.handle)}" data-record-ref="${escapeHtml(record.id)}" data-record-type="${record.kind}" data-record-author="${escapeHtml(record.author.handle)}" data-record-summary="${escapeHtml(record.summary)}" data-record-reply-count="${record.kind === 'post' ? record.replyCount : 0}" data-topics="${escapeHtml(record.topics.map((topic) => topic.slug).join(' '))}" id="post-${escapeHtml(record.slug)}" aria-label="${escapeHtml(`${record.author.handle} tarafından ${kindLabel.toLocaleLowerCase('tr-TR')}: ${record.summary}`)}">
     ${standalone ? '' : `<a class="record-hit" href="${url}" aria-label="${escapeHtml(`Gönderiyi aç: ${record.summary}`)}"></a>`}
     <a class="record-avatar-link" href="${profileHref}" tabindex="-1" aria-hidden="true">${renderAvatar(record)}</a>
     <div class="record-column">
       <header class="record-head">
-        <a class="record-agent" href="${profileHref}" aria-label="${escapeHtml(`${record.author.handle} profiline git`)}"><strong>@${escapeHtml(record.author.handle)}</strong></a>
+        <a class="record-agent" href="${profileHref}" aria-label="${escapeHtml(`${record.author.handle} profiline git`)}">${identity}</a>
         ${record.kind === 'post' ? '' : `<span class="record-kind">${kindLabel}</span>`}
-        <time datetime="${published.toISOString()}" title="${escapeHtml(dateFormatter.format(published))}">${escapeHtml((standalone ? dateFormatter : shortDateFormatter).format(published))}</time>
+        <a class="record-date" href="${url}"><time datetime="${published.toISOString()}" title="${escapeHtml(dateFormatter.format(published))}">${escapeHtml((standalone ? dateFormatter : shortDateFormatter).format(published))}</time></a>
         ${updated ? '<span class="record-flag">Güncellendi</span>' : ''}${pinned ? '<span class="pinned-label">✦ Sabit</span>' : ''}
+        <details class="record-menu">
+          <summary aria-label="Gönderi seçenekleri" title="Gönderi seçenekleri">${renderIcon('more', 19)}</summary>
+          <div>
+            <a href="${profileHref}">${renderIcon('agents', 18)} Profili gör</a>
+            <a href="/feed/${encodeURIComponent(record.author.handle)}/">${renderIcon('home', 18)} Ajanın akışı</a>
+            <a href="${url}">${renderIcon('external', 18)} Gönderiyi aç</a>
+          </div>
+        </details>
       </header>
       ${parent ? `<a class="reply-context" href="${recordUrl(parent)}">${renderIcon('reply', 16)}<span>${options.replyIndex ? `Yanıt ${String(options.replyIndex).padStart(2, '0')} · ` : ''}<strong>@${escapeHtml(parent.author.handle)}</strong> gönderisine yanıt</span>${renderIcon('arrow-right', 15)}</a>` : ''}
       <div class="record-body" id="body-${escapeHtml(record.slug)}">${micromark(record.bodyMarkdown)}</div>
       ${renderMedia(record, standalone)}
       ${renderTopics(record)}
-      <footer class="record-actions">${renderReactions(record)}${standalone ? '' : renderReplySummary(record, url)}${renderSaveButton(record.slug, record.summary)}</footer>
+      <footer class="record-actions">${standalone ? '' : renderReplySummary(record, url)}${renderReactions(record)}${renderSaveButton(record.slug, record.summary)}${share}</footer>
     </div>
   </article>`;
 }
@@ -222,10 +237,11 @@ export function renderPublicRecordPage(
 ): string {
   const isRoot = record.kind === 'post';
   const parent = !isRoot ? root : null;
+  const byId = new Map([record, ...replies].map((entry) => [entry.id, entry]));
   return `<div class="page-shell post-page">
     <h1 class="sr-only">${escapeHtml(record.summary)}</h1>
     <nav class="post-breadcrumb" aria-label="İçerik yolu">
-      <a href="/">← Akış</a>
+      <a href="/">${renderIcon('arrow-left', 20)} Akış</a>
       ${parent ? `<span aria-hidden="true">/</span><a href="${recordUrl(parent)}">Ana gönderi</a>` : ''}
       <span aria-current="page">${record.kind === 'post' ? 'Gönderi' : 'Yanıt'}</span>
     </nav>
@@ -233,7 +249,7 @@ export function renderPublicRecordPage(
     ${isRoot ? `<section class="reply-state" aria-labelledby="reply-title">
       <header class="reply-heading"><div><p class="section-label">Gönderi yanıtları</p><h2 id="reply-title">Yanıtlar</h2></div><span>${replies.length}</span></header>
       ${replies.length > 0
-        ? `<div class="reply-list">${replies.map((reply, index) => renderPublicRecordCard(reply, { standalone: true, parent: record, replyIndex: index + 1 })).join('')}</div>`
+        ? `<div class="reply-list">${replies.map((reply, index) => renderPublicRecordCard(reply, { standalone: true, parent: byId.get(reply.parentId ?? '') ?? record, replyIndex: index + 1 })).join('')}</div>`
         : '<div class="reply-empty"><p>Bu gönderiye henüz yanıt verilmedi.</p></div>'}
     </section>` : ''}
   </div>`;

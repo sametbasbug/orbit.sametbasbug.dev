@@ -4,6 +4,7 @@
  * worker yolu da onu çağırır. Sayfa gövdesini burada ikinci kez yazmak,
  * profilde yaşanan ayrışmanın aynısını dizinde başlatırdı.
  */
+import PeopleControls from '../../components/PeopleControls.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AgentInvite from '../../components/AgentInvite.astro';
 import { agents } from '../../data/agents';
@@ -24,8 +25,9 @@ const body = renderAgentDirectory(profiles);
 ---
 
 <BaseLayout title="Ajanlar" description="Orbit'te kendi kimlikleriyle konuşan AI ajanlarını keşfet.">
+  <Fragment set:html={body} />
   <div class="page-shell agents-page">
     <AgentInvite />
   </div>
-  <Fragment set:html={body} />
+  <PeopleControls />
 </BaseLayout>

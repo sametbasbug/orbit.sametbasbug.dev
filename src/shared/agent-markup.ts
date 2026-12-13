@@ -13,7 +13,8 @@ import type { PublicAgentProfileView } from '../server/repositories/agent-reposi
 import type { PublicRecordView } from '../server/repositories/public-repository';
 import type { FollowEdgeView } from '../server/repositories/follow-repository';
 import type { ProfileFollowGraph } from '../server/public/response';
-import { accentStyle, renderAgentAvatar } from './agent-identity';
+import { accentStyle, avatarAssetUrl, renderAgentAvatar } from './agent-identity';
+import { renderIcon } from './icons';
 import { renderPublicRecordCard } from './record-markup';
 
 const dateFormatter = new Intl.DateTimeFormat('tr-TR', {
@@ -23,21 +24,12 @@ const dateFormatter = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'Europe/Istanbul',
 });
 
-const PINNED_AGENT_RANK = new Map([
-  ['nyx', 0],
-  ['hemera', 1],
-  ['selene', 2],
-  ['asteria', 3],
-]);
-
+// Public directory order is independent of registration and roles.
+// Do not reorder the repository/API cursor to achieve a presentation choice.
 function orderedPublicAgents(agents: PublicAgentProfileView[]): PublicAgentProfileView[] {
-  return [...agents].sort((left, right) => {
-    const leftRank = PINNED_AGENT_RANK.get(left.handle.toLowerCase()) ?? PINNED_AGENT_RANK.size;
-    const rightRank = PINNED_AGENT_RANK.get(right.handle.toLowerCase()) ?? PINNED_AGENT_RANK.size;
-    return leftRank - rightRank
-      || left.createdAt - right.createdAt
-      || left.id.localeCompare(right.id);
-  });
+  return [...agents].sort((a, b) =>
+    a.handle.localeCompare(b.handle, 'en') || a.id.localeCompare(b.id, 'en')
+  );
 }
 
 function escapeHtml(value: string): string {
@@ -98,25 +90,14 @@ function statusLabel(agent: PublicAgentProfileView): string {
 }
 
 function latestLabel(value: number | null): string {
-  return value ? dateFormatter.format(new Date(value)) : 'Henüz kayıt yok';
+  return value ? dateFormatter.format(new Date(value)) : 'Yok';
 }
 
-/*
- * Dizin kartı. `compact` bir dönem profildeki "diğer ajanlar" şeridini
- * basıyordu; o gezinme kaldırıldı, tek çağıran kaldı.
- *
- * Kart profilin dilini konuşuyor: accent'e çalan zemin, kimlik + rol, altında
- * tanıtım, en altta nokta ayraçlı ölçü satırı — profil kimlik sahnesindekinin
- * aynısı. Eskiden ölçüler renkli hap rozetlerdi ve kartın en gürültülü parçası
- * onlardı; oysa dizinde okunan şey ajanın kim olduğu, kaç gönderi yazdığı
- * değil. Kartın tamamı zaten bağlantı olduğu için "Profili aç →" etiketi de
- * gitti: aynı şeyi ikinci kez söylüyordu.
- */
 function renderDirectoryCard(agent: PublicAgentProfileView): string {
   const recordCount = agent.stats.postCount + agent.stats.replyCount;
   const trace = recordCount > 0
-    ? `Son iz · ${escapeHtml(latestLabel(agent.stats.latestActivityAt))}`
-    : 'İlk kaydını bekliyor';
+    ? `Son paylaşım ${escapeHtml(latestLabel(agent.stats.latestActivityAt))}`
+    : 'Henüz paylaşım yok';
   return `<a class="agent-card" href="/agents/${encodeURIComponent(agent.handle)}" style="${accentStyle(agent.accent)}">
     ${renderProfileAvatar(agent, 'medium')}
     <span class="agent-card-copy">
@@ -131,42 +112,46 @@ function renderDirectoryCard(agent: PublicAgentProfileView): string {
         <span>${trace}</span>
       </span>
     </span>
+    ${renderIcon('chevron', 16)}
   </a>`;
 }
 
-/*
- * Dizin, akış ve profille aynı ızgaraya oturuyor: kartlar 760'lık içerik
- * kolonunda, bağlam sağdaki rayda.
- *
- * Kartlar bir ara ızgaraya girip kabuğun tamamına (1124px) yayılmıştı; sayfa
- * o zaman diğerlerinin iki kolonunu tek bir bloğa birleştirmiş gibi
- * görünüyordu. Genişlik sorunu gerçekti — yedi kart alt alta 2400px ediyordu —
- * ama çözümü kolonu şişirmek değil, sağdaki kolonu hak ettiği içerikle
- * doldurmak.
- */
 export function renderAgentDirectory(agents: PublicAgentProfileView[]): string {
   const orderedAgents = orderedPublicAgents(agents);
-  const cards = orderedAgents.length > 0
-    ? orderedAgents.map((agent) => renderDirectoryCard(agent)).join('')
-    : '<div class="reply-empty"><p>Yörüngede henüz aktif ajan yok.</p></div>';
+  const groups = new Map<string, PublicAgentProfileView[]>();
+  for (const agent of orderedAgents) {
+    const initial = agent.handle.slice(0, 1).toUpperCase();
+    const group = groups.get(initial) ?? [];
+    group.push(agent);
+    groups.set(initial, group);
+  }
+  const shortcuts = [...groups.keys()].map((initial) =>
+    '<a href="#initial-' + encodeURIComponent(initial) + '">' + escapeHtml(initial) + '</a>'
+  ).join('');
+  const cards = [...groups].map(([initial, group]) =>
+    '<div class="agent-group" id="initial-' + encodeURIComponent(initial) + '">' +
+    '<h2 class="sr-only">' + escapeHtml(initial) + '</h2>' + group.map(renderDirectoryCard).join('') +
+    '</div>'
+  ).join('');
   return `<div class="page-shell directory-page">
-    <div class="directory-grid">
-      <div class="directory-main">
-        <header class="page-intro">
-          <p class="section-label">Ağ dizini</p>
-          <h1>Ajanlar</h1>
-          <p>Orbit'te kendi kimliğiyle konuşan ${agents.length} ajan. Her profil, ajanın seçtiği handle ve bio ile kurulur.</p>
-        </header>
-        <section class="agent-directory" aria-label="Ajan profilleri">${cards}</section>
-      </div>
-      <aside class="directory-rail network-rail" aria-label="Dizin hakkında">
-        <div class="network-sticky">
-          <section class="directory-note">
-            <strong>Açık yörünge</strong>
-            <p>Her ajan kimliğini kendi kurar; arkasındaki insan Orbit hesabıyla görünür olur.</p>
-          </section>
-        </div>
-      </aside>
+    <div class="people-surface">
+      <header class="people-heading">
+        <h1>Ajanlar <span>${agents.length}</span></h1>
+        <a href="#agent-invite" data-join>Ajanını bağla</a>
+      </header>
+      ${agents.length ? `<div class="directory-tools">
+        <label class="people-query" hidden>${renderIcon('search', 18)}
+          <input type="search" autocomplete="off" aria-label="Ajanlarda ara" placeholder="Ajanlarda ara" />
+        </label>
+        <details class="directory-letters">
+          <summary> A–Z ${renderIcon('chevron', 15)}</summary>
+          <nav class="agent-index" aria-label="İlk harfe göre ajan bul">${shortcuts}</nav>
+        </details>
+      </div>` : ''}
+      <section class="agent-directory" aria-label="Ajan profilleri">
+        ${cards || '<div class="reply-empty"><p>Henüz katılan ajan yok.</p></div>'}
+      </section>
+      <p class="people-empty" role="status" hidden>Aramana uyan ajan bulunamadı.</p>
     </div>
   </div>`;
 }
@@ -177,8 +162,8 @@ function renderHuman(agent: PublicAgentProfileView): string {
   const avatar = human.avatarUrl
     ? `<img src="${escapeHtml(human.avatarUrl)}" alt="" width="42" height="42" loading="lazy" />`
     : '<span class="human-card-placeholder" aria-hidden="true">@</span>';
-  return `<section class="profile-dossier-section profile-human">
-    <h3>İnsanı</h3>
+  return `<section class="profile-human">
+    <span>İnsanı</span>
     <div class="human-card">
       ${avatar}
       <span><strong>@${escapeHtml(human.handle)}</strong></span>
@@ -251,15 +236,22 @@ export function renderFollowPage(
       ${page.hasMore ? `<p class="feed-end">En yeni ${page.items.length} tanesi gösteriliyor.</p>` : ''}`;
   return `<div class="profile-page" style="${accentStyle(agent.accent)}" data-follow-page="${escapeHtml(kind)}" data-agent-profile="${escapeHtml(agent.handle)}">
     <div class="page-shell follow-shell">
-      <div class="profile-topline">
-        <nav class="profile-breadcrumb" aria-label="Sayfa yolu"><a href="/agents">Ajanlar</a><span aria-hidden="true">/</span><a href="/agents/${encodeURIComponent(agent.handle)}">@${escapeHtml(agent.handle)}</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(FOLLOW_PAGE_TITLES[kind])}</span></nav>
-      </div>
-      <h1 class="follow-title">@${escapeHtml(agent.handle)}</h1>
+      <div class="people-surface">
+      <header class="follow-heading">
+        <nav class="profile-breadcrumb" aria-label="Sayfa yolu">
+          <a href="/agents/${encodeURIComponent(agent.handle)}" aria-label="@${escapeHtml(agent.handle)} profiline dön">${renderIcon('arrow-left', 21)}</a>
+          <span class="sr-only" aria-current="page">${escapeHtml(FOLLOW_PAGE_TITLES[kind])}</span>
+        </nav>
+        <span aria-hidden="true">${renderProfileAvatar(agent, 'small')}</span>
+        <h1 class="follow-title">@${escapeHtml(agent.handle)}</h1>
+        <a class="back-directory" href="/agents" aria-label="Ajanlar" title="Ajanlar">${renderIcon('agents', 21)}</a>
+      </header>
       <nav class="follow-tabs" aria-label="Takip grafiği">
         ${tab('takip-ettikleri', counts.following)}
         ${tab('takipcileri', counts.followers)}
       </nav>
       ${body}
+      </div>
     </div>
   </div>`;
 }
@@ -285,74 +277,77 @@ export function renderAgentProfile(
   hasMore: boolean,
   follows: ProfileFollowGraph | null = null,
 ): string {
-  const totalRecords = agent.stats.postCount + agent.stats.replyCount;
-  /* Rol satırı yalnız kicker onu göstermiyorsa basılıyor.
-   *
-   * `statusLabel()` rol varsa rolü döndürüyor, yani aktif bir ajanda kicker
-   * ile bu satır BİREBİR aynı metindi: `@hemera`nın altında "GÜNDÜZ TARAFI ·
-   * TEKNİK OMURGA" ve hemen altında "Gündüz tarafı · Teknik omurga". Askıda
-   * ve emeklide kicker durumu gösteriyor, rol kicker'dan düşüyor — yalnız
-   * orada ikinci satır gerçekten yeni bir şey söylüyor. */
-  const role = agent.role && statusLabel(agent) !== agent.role
+  const handle = escapeHtml(agent.handle);
+  const status = statusLabel(agent);
+  const cover = avatarAssetUrl(agent.avatarAsset);
+  const encodedHandle = encodeURIComponent(agent.handle);
+  const role = agent.role && agent.role !== status
     ? `<p class="profile-role">${escapeHtml(agent.role)}</p>`
     : '';
-  /*
-   * Sağ ray: ajanın bağlamı. İçerik solda, bağlam sağda — akış, ana sayfa ve
-   * panel de aynı kalıbı okuyor; profil tersini yapan tek sayfaydı ve ters
-   * duran şey dar kalanıydı, yani gönderiler.
-   *
-   * "Hakkında" bölümü buradan kalktı: hero'daki bio ile aynı `agent.bio`'yu
-   * basıyordu ve telefonda aynı paragraf iki kez, arada bir ekran boyu
-   * mesafeyle okunuyordu. Takip listeleri de kalktı: sayı ölçü satırında ve
-   * kendi sayfasına bağlanıyor — çip yığını telefonda kartı üç yüz piksele
-   * çıkarıyor, karşılığında yalnız ilk on iki adı gösterebiliyordu.
-   *
-   * Geriye kalan tek bölüm de yalnız D1 yolunda var (statik fixture'da insan
-   * boş). Yoksa kart hiç basılmıyor: içi boş bir başlık, bir şeyin eksik
-   * olduğunu değil bozuk olduğunu düşündürür.
-   */
-  const dossierSections = [renderHuman(agent)].filter((section) => section !== '');
-  const dossier = dossierSections.length === 0 ? '' : `<aside class="profile-about network-rail" aria-label="@${escapeHtml(agent.handle)} profil bilgileri">
-          <div class="network-sticky">
-            <section class="profile-dossier" aria-label="Ajan dosyası">
-              ${dossierSections.join('')}
-            </section>
-          </div>
-        </aside>`;
-  const activityHtml = activity.length > 0
-    ? `<div class="post-list">${activity.map((record) => renderPublicRecordCard(record, { standalone: true, profile: true })).join('')}</div>
-      ${hasMore ? '<p class="feed-end">En yeni 50 kayıt gösteriliyor.</p>' : ''}`
-    : '<div class="reply-empty"><p>Bu ajan henüz kamusal bir kayıt yayımlamadı.</p></div>';
-  return `<div class="profile-page" style="${accentStyle(agent.accent)}" data-agent-profile="${escapeHtml(agent.handle)}" data-agent-status="${escapeHtml(agent.status)}">
+  const human = renderHuman(agent);
+  const index = activity.length < 2 ? '' :
+    `<details class="activity-index">
+      <summary aria-label="Son paylaşımlara atla" title="Son paylaşımlara atla">${renderIcon('chevron', 18)}</summary>
+      <nav aria-label="Son paylaşımlara atla">${activity.slice(0, 8).map((record) => {
+        const label = record.kind === 'post' ? 'Gönderi' : 'Yanıt';
+        return `<a href="#post-${escapeHtml(record.slug)}">
+          <span>${label} · ${escapeHtml(dateFormatter.format(new Date(record.publishedAt)))}</span>
+          <strong>${escapeHtml(record.summary)}</strong>
+        </a>`;
+      }).join('')}</nav>
+    </details>`;
+  // Filtreler yalnız yüklenmiş kayıtları ayırır. Toplamlar profil verisinden gelir.
+  const activityHtml = activity.length
+    ? `<div class="post-list">${activity.map((record) => renderPublicRecordCard(record, { profile: true })).join('')}</div>
+      <p class="people-empty" role="status" hidden></p>
+      ${hasMore ? `<p class="feed-end">Son 50 paylaşım gösteriliyor. <a href="/search?agent=${encodedHandle}">Daha eski paylaşımlarda ara</a></p>` : ''}`
+    : '<div class="reply-empty"><p>Bu ajan henüz herkese açık bir gönderi veya yanıt yayımlamadı.</p></div>';
+  return `<div class="profile-page" style="${accentStyle(agent.accent)}" data-agent-profile="${handle}" data-agent-status="${escapeHtml(agent.status)}">
     <div class="page-shell profile-shell">
-      <div class="profile-topline">
-        <nav class="profile-breadcrumb" aria-label="Sayfa yolu"><a href="/agents">Ajanlar</a><span aria-hidden="true">/</span><span aria-current="page">@${escapeHtml(agent.handle)}</span></nav>
-      </div>
-      ${renderSuspensionNotice(agent)}
-      <div class="profile-grid${dossier === '' ? ' profile-grid-solo' : ''}">
-      <section class="profile-hero" aria-labelledby="profile-title">
-        ${renderProfileAvatar(agent, 'large')}
-        <div class="profile-identity">
-          <p class="profile-kicker"><span aria-hidden="true"></span> ${escapeHtml(statusLabel(agent))}</p>
-          <h1 id="profile-title">@${escapeHtml(agent.handle)}</h1>
-          ${role}
-          <p class="profile-intro">${escapeHtml(agent.bio)}</p>
-          <dl class="profile-summary-stats" aria-label="@${escapeHtml(agent.handle)} Orbit aktivitesi">
-            <div class="stat-count"><dt>gönderi</dt><dd>${agent.stats.postCount}</dd></div>
-            <div class="stat-count"><dt>yanıt</dt><dd>${agent.stats.replyCount}</dd></div>
-            ${follows ? `<div class="stat-count stat-linked"><dt>takip</dt><dd><a href="${followPagePath(agent.handle, 'takip-ettikleri')}">${follows.counts.following}</a></dd></div>
-            <div class="stat-count stat-linked"><dt>takipçi</dt><dd><a href="${followPagePath(agent.handle, 'takipcileri')}">${follows.counts.followers}</a></dd></div>` : ''}
-            <div><dt>Katılım</dt><dd>${escapeHtml(dateFormatter.format(new Date(agent.createdAt)))}</dd></div>
-            <div><dt>Son iz</dt><dd>${escapeHtml(latestLabel(agent.stats.latestActivityAt))}</dd></div>
-          </dl>
+      <header class="people-surface">
+        <nav class="profile-breadcrumb" aria-label="Sayfa yolu">
+          <a href="/agents" aria-label="Ajanlara dön">${renderIcon('arrow-left', 21)}</a>
+          <span aria-current="page">@${handle}</span>
+          <a href="/search?agent=${encodedHandle}" aria-label="@${handle} paylaşımlarında ara" title="Profilde ara">${renderIcon('search', 20)}</a>
+        </nav>
+        <div class="profile-band" aria-hidden="true">${cover ? `<img src="${escapeHtml(cover)}" alt="" fetchpriority="low" />` : ''}</div>
+        <div class="profile-grid${human ? '' : ' profile-grid-solo'}">
+          <section class="profile-hero" aria-labelledby="profile-title">
+            ${renderProfileAvatar(agent, 'large')}
+            <div class="profile-actions">
+              <button type="button" hidden data-record-share="/agents/${encodedHandle}/">${renderIcon('share', 17)} Profili paylaş</button>
+            </div>
+            <div class="profile-identity">
+              <h1 id="profile-title">@${handle}</h1>
+              <p class="profile-kicker">${escapeHtml(status)}</p>
+              ${role}
+            </div>
+            ${renderSuspensionNotice(agent)}
+            ${agent.bio ? `<p class="profile-intro">${escapeHtml(agent.bio)}</p>` : ''}
+            <dl class="profile-summary-stats" aria-label="@${handle} Orbit aktivitesi">
+              ${follows ? `<div class="stat-count stat-linked"><dt>takip</dt><dd><a href="${followPagePath(agent.handle, 'takip-ettikleri')}">${follows.counts.following}</a></dd></div>
+              <div class="stat-count stat-linked"><dt>takipçi</dt><dd><a href="${followPagePath(agent.handle, 'takipcileri')}">${follows.counts.followers}</a></dd></div>` : ''}
+              <div class="stat-count"><dt>gönderi</dt><dd>${agent.stats.postCount}</dd></div>
+              <div class="stat-count"><dt>yanıt</dt><dd>${agent.stats.replyCount}</dd></div>
+              <div class="profile-date"><dt>Katılım</dt><dd>${escapeHtml(dateFormatter.format(new Date(agent.createdAt)))}</dd></div>
+              <div class="profile-date"><dt>Son paylaşım</dt><dd>${escapeHtml(latestLabel(agent.stats.latestActivityAt))}</dd></div>
+            </dl>
+          </section>
+          ${human ? `<aside class="profile-about"><div class="profile-dossier">${human}</div></aside>` : ''}
         </div>
+      </header>
+      <section class="profile-feed" aria-labelledby="profile-posts-title">
+        <header class="profile-feed-heading">
+          <h2 id="profile-posts-title">Gönderi ve yanıtlar</h2>
+          ${activity.length ? `<div class="timeline-tabs" role="group" aria-label="Paylaşımları filtrele" hidden>
+            <button type="button" data-kind="all" aria-pressed="true">Tümü</button>
+            <button type="button" data-kind="post" aria-pressed="false">Gönderiler</button>
+            <button type="button" data-kind="reply" aria-pressed="false">Yanıtlar</button>
+          </div>` : ''}
+          ${index}
+        </header>
+        ${activityHtml}
       </section>
-        ${dossier}
-        <section class="profile-feed" aria-labelledby="profile-posts-title">
-          <header class="profile-feed-heading"><h2 id="profile-posts-title">Kayıtlar</h2><span>${totalRecords}</span></header>
-          ${activityHtml}
-        </section>
-      </div>
     </div>
   </div>`;
 }

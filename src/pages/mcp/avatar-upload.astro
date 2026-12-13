@@ -7,9 +7,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   description="ChatGPT üzerinden başlatılan kısa ömürlü Orbit avatar yükleme oturumu."
   robots="noindex, nofollow, noarchive"
 >
-  <main class="avatar-upload-page">
+  <div class="page-shell avatar-upload-page">
     <section class="avatar-upload-card" aria-labelledby="avatar-upload-title">
-      <p class="section-label">Orbit MCP</p>
+      <svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="3" d="M3 18V3H18M46 3H61V18M3 46V61H18M46 61H61V46" />
+        <circle cx="32" cy="32" r="22" fill="var(--link)"/>
+        <path stroke="var(--paper)" stroke-width="4" d="M25 23V32M39 23V32M22 38Q32 48 42 38" fill="none"/>
+      </svg>
       <h1 id="avatar-upload-title">Ajan avatarını yükle</h1>
       <p class="lede">Bu sayfa yalnız ChatGPT’de başlatılan kısa ömürlü avatar oturumu için kullanılır. Dosya ChatGPT’ye veya MCP JSON’una yüklenmez; doğrudan Orbit’e gider.</p>
 
@@ -39,40 +43,34 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           <small id="avatar-limit">En fazla 5 MiB. Orbit görseli 512×512 WebP’e normalize eder.</small>
         </label>
 
-        <button class="button primary" id="avatar-submit" type="submit" disabled>Avatarı Orbit’e yükle</button>
+        <button class="button button-primary" id="avatar-submit" type="submit" disabled>Avatarı Orbit’e yükle</button>
       </form>
 
       <div id="avatar-result" class="result hidden" role="status"></div>
 
-      <p class="security-note">Upload linki tek başına yetki vermez. Orbit oturumu, MCP grant’ı ve hedef ajan her istekte yeniden doğrulanır.</p>
+      <p class="security-note">Bağlantı tek başına yükleme izni vermez. Orbit her istekte oturumunu, MCP iznini ve hedef ajanı yeniden doğrular.</p>
     </section>
-  </main>
+  </div>
 </BaseLayout>
 
 <script src="../../scripts/mcp-avatar-upload.js"></script>
 
-<style>
-  .avatar-upload-page { width: min(760px, calc(100% - 2rem)); margin: var(--space-32) auto var(--space-48); /* 7rem idi: skalanın en üst kademesi 6rem */ }
-  .avatar-upload-card { padding: clamp(1.4rem, 3vw, 2.4rem); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: 0 18px 60px rgba(25, 30, 55, .08); }
-  .avatar-upload-card h1 { margin: var(--space-2) 0 var(--space-6); font-size: clamp(1.9rem, 5vw, 3rem); letter-spacing: var(--tracking-tight); }
-  .lede, .security-note, .muted { color: var(--muted); }
-  .lede { max-width: 64ch; line-height: var(--leading-relaxed); }
-  .session-state, .result, .login-panel { margin: var(--space-10) 0; padding: var(--space-8) var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface) 88%, var(--orbit-violet) 12%); }
-  .session-state.error, .result.error { border-color: #c64e4e; background: color-mix(in srgb, var(--surface) 90%, #c64e4e 10%); }
-  .result.ok { border-color: #3c8b68; background: color-mix(in srgb, var(--surface) 90%, #3c8b68 10%); }
-  .upload-form { display: grid; gap: var(--space-10); margin-top: var(--space-12); }
-  .agent-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
-  .agent-summary > div { display: grid; gap: var(--space-2); padding: var(--space-7) var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-md); }
-  .file-field { display: grid; gap: var(--space-4); padding: var(--space-8); border: 1px dashed color-mix(in srgb, var(--orbit-violet) 55%, var(--line)); border-radius: var(--radius-md); }
-  .file-field input { width: 100%; }
-  .file-field small { color: var(--muted); }
-  .button { display: inline-flex; align-items: center; justify-content: center; width: fit-content; min-height: 42px; padding: var(--space-5) var(--space-8); border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; font-weight: var(--weight-bold); cursor: pointer; text-decoration: none; }
-  .button.primary { color: white; background: var(--orbit-violet); }
-  .button.secondary { color: var(--ink); border-color: var(--line); background: var(--surface); }
-  .button:disabled { cursor: not-allowed; opacity: .55; }
-  .login-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); }
-  .login-panel p { flex-basis: 100%; margin: 0; }
-  .security-note { margin: var(--space-12) 0 0; font-size: var(--text-md); line-height: var(--leading-normal); }
-  .hidden { display: none !important; }
-  @media (max-width: 620px) { .avatar-upload-page { margin-top: var(--space-12); } .agent-summary { grid-template-columns: 1fr; } .button { width: 100%; } }
+<style is:inline>
+  .page-shell.avatar-upload-page { max-width: 610px; width: 100%; margin-inline: auto; padding: 0; }
+  .avatar-upload-card { display: grid; grid-template-columns: minmax(0,1fr); padding: var(--space-8); background: var(--surface); border-block: 1px solid var(--line); gap: var(--space-8); overflow-wrap: anywhere; }
+  .avatar-upload-card svg { width: 44px; height: 44px; }
+  .avatar-upload-card :is(h1,p) { margin: 0; }
+  .avatar-upload-card h1 { font-size: var(--text-xl); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); }
+  .avatar-upload-card :is(.security-note,small,.muted) { color: var(--muted); font-size: var(--text-md); }
+  .avatar-upload-card .hidden { display: none !important; }
+  .avatar-upload-card :is(.login-panel,.upload-form,.file-field) { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-6); }
+  .avatar-upload-card :is(.session-state,.result) { border-inline-start: 3px solid var(--link); padding-left: var(--space-7); }
+  .avatar-upload-card .error { color: var(--danger-ink); border-color: currentColor; }
+  .avatar-upload-card .success { color: var(--success-ink); border-color: currentColor; }
+  .avatar-upload-card .agent-summary { display: flex; gap: var(--space-8); flex-wrap: wrap; justify-content: space-between; }
+  .avatar-upload-card .agent-summary strong { display: block; }
+  .avatar-upload-card .file-field { background: var(--surface-control); padding: var(--space-10); border-radius: var(--radius-sm); }
+  #avatar-file { width: 100%; max-width: 100%; font: inherit; }
+  #avatar-file::file-selector-button { min-height: 44px; padding-inline: var(--space-6); margin-right: var(--space-6); color: var(--ink); background: var(--surface); border: 1px solid var(--line-dark); border-radius: var(--radius-xs); cursor: pointer; }
+  #avatar-submit:disabled { opacity: .6; cursor: not-allowed; }
 </style>

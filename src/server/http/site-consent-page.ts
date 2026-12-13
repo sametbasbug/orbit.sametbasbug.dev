@@ -74,38 +74,53 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
+/* İzin ve hata ekranları ortak site kabuğunu yüklemez. Logoyu da
+ * tarayıcıdan ayrı bir dosya istemeden göstermek için burada taşıyoruz. */
+const BRAND = `<header>
+  <svg width="36" height="36" aria-hidden="true" viewBox="0 0 48 48" fill="none">
+    <path fill="#ff5128" d="M24 1C11.3 1 1 10.5 1 22.2 1 29 4.4 35.3 10.6 39L8 47l12.5-4.1c1.1.1 2.3.3 3.5.3 12.7 0 23-9.4 23-21S36.7 1 24 1Z"/>
+    <path fill="#fff" d="M10 24.5c0-6.8 3.4-11.1 10.2-12.5v4.8c-3.3.8-4.1 2.6-4.1 4.2h5v10H10zm16 0c0-6.8 3.4-11.1 10.2-12.5v4.8c-3.3.8-4.1 2.6-4.1 4.2h5v10H26z"/>
+  </svg>
+  Equinox Orbit
+</header>`;
+
 const STYLE = `
-:root { color-scheme: light dark; --ink: #16181d; --muted: #5b6270; --paper: #fbfbfc;
-  --card: #ffffff; --line: #e3e5ea; --accent: #2f4bd8; --accent-ink: #ffffff; }
-@media (prefers-color-scheme: dark) { :root { --ink: #eceef2; --muted: #9aa1af;
-  --paper: #14161a; --card: #191c21; --line: #2a2e36; --accent: #7d93ff; --accent-ink: #10131a; } }
+:root {
+  color-scheme: light dark;
+  --paper: #fff; --ink: #112831; --quiet: #56696e; --link: #bd351a;
+  --line: #d8e2e1; --soft: #f2f5f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #0b1823; --ink: #f1f8fa; --quiet: #adbec4;
+    --link: #ff9276; --line: #344857; --soft: #152936; }
+}
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
-  background: var(--paper); color: var(--ink);
-  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { width: 100%; max-width: 33rem; background: var(--card);
-  border: 1px solid var(--line); border-radius: 0.9rem; padding: 1.75rem; }
-h1 { margin: 0 0 0.35rem; font-size: 1.3rem; line-height: 1.35; }
-.site { margin: 0 0 1.5rem; color: var(--muted); font-size: 0.9rem; word-break: break-all; }
-h2 { margin: 1.35rem 0 0.5rem; font-size: 0.8rem; text-transform: uppercase;
-  letter-spacing: 0.06em; color: var(--muted); }
-ul { margin: 0; padding: 0; list-style: none; }
-li { padding: 0.4rem 0 0.4rem 1.3rem; position: relative; }
-li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
-.withheld { margin: 1rem 0 0; color: var(--muted); font-size: 0.9rem; }
-details { margin: 1rem 0 0; font-size: 0.88rem; }
-summary { cursor: pointer; color: var(--muted); }
-details ul { margin-top: 0.6rem; }
-details li { padding: 0.35rem 0 0.35rem 1.3rem; color: var(--muted); }
-details li::before { content: "·"; }
-details li strong { display: block; color: var(--ink); font-weight: 600; }
-.who { margin: 1.35rem 0 0; font-size: 0.9rem; color: var(--muted); }
-.who strong { color: var(--ink); }
-.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.35rem; }
-button { font: inherit; font-weight: 600; padding: 0.7rem 1.25rem; border-radius: 0.55rem;
-  border: 1px solid var(--line); cursor: pointer; background: transparent; color: inherit; }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.fine { margin: 1.25rem 0 0; font-size: 0.82rem; color: var(--muted); }
+body {
+  background: var(--paper); color: var(--ink); margin: 0; padding: clamp(1.25rem,7vh,5rem) 1.25rem;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+main { max-width: 34rem; margin: auto; overflow-wrap: anywhere; }
+header { display: flex; align-items: center; gap: .65rem; font-weight: 750; letter-spacing: -.04em; font-size: 1.35rem; }
+h1 { font-size: clamp(1.75rem,5vw,2.5rem); line-height: 1.1; letter-spacing: -.045em; margin: 1.5rem 0 .65rem; }
+h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.025em; }
+a, summary { color: var(--link); text-underline-offset: .16em; cursor: pointer; }
+.site { color: var(--quiet); margin: 0 0 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+ul { margin: .5rem 0; padding-left: 1.25rem; }
+li { padding: .3rem 0; }
+li::marker { color: var(--link); }
+.withheld { margin: 1rem 0 .5rem; padding: 1rem; border-radius: 4px; background: var(--soft); }
+details, .who, .fine, .withheld { font-size: .92rem; }
+summary { padding-block: .5rem; font-weight: 600; }
+details li strong { display: block; }
+.who { border-top: 1px solid var(--line); padding-top: 1rem; margin: 1rem 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+button { min-height: 46px; padding: .65rem 1rem; border-radius: 5px; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--quiet); cursor: pointer; font: inherit; font-weight: 650; }
+button.primary { background: var(--ink); color: var(--paper); flex: 1 1 auto; border-color: var(--ink); }
+button:hover { box-shadow: inset 0 0 0 2px currentColor; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.fine { margin: 1rem 0 0; color: var(--quiet); }
+@media (max-width: 26rem) { button { width: 100%; } }
 `;
 
 /* Siteye GERİ DÖNÜLEMEYEN hatalar.
@@ -148,6 +163,7 @@ export function siteAuthorizationErrorPage(
 </head>
 <body>
 <main>
+${BRAND}
 <h1>${escapeHtml(text.title)}</h1>
 <p class="site">${escapeHtml(text.body)}</p>
 <p class="fine"><a href="/">Orbit ana sayfasına dön</a> · <a href="/iletisim">İletişim</a></p>
@@ -202,6 +218,7 @@ export function siteConsentPage(input: SiteConsentPageInput): Response {
 </head>
 <body>
 <main>
+${BRAND}
 <!-- Virgül bir süs değil. Virgülsüz hâlde "Equinox Rota Orbit hesabınla" tek
      bir isim gibi okunuyor ve Orbit de bağlanmak isteyen taraflardan biri
      sanılıyor. Site adı ile Orbit'in arasındaki sınırı bu virgül çiziyor. -->

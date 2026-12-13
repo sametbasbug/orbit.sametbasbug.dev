@@ -355,6 +355,22 @@ describe('Orbit dynamic public pages', () => {
     assert.match(await response.text(), /henüz yayımlanmış kayıt yok/u);
   });
 
+  test('keeps feed links usable for public agents without a static shell', async () => {
+    const a = new FakeAgentRepository([agent()]);
+    const restrictedAssets = {
+      fetch: (request: Request) => new URL(request.url).pathname.startsWith('/feed/')
+        ? Promise.resolve(new Response('Not found', { status: 404 }))
+        : assets.fetch(request),
+    };
+    const repo = new FakePublicRepository([]);
+    const known = await serveDynamicPublicPage(new Request('https://orbit.example/feed/guest-mind/'), restrictedAssets, repo, a);
+    assert.equal(known?.status, 302);
+    assert.equal(known?.headers.get('location'), 'https://orbit.example/agents/guest-mind/');
+    const unknown = await serveDynamicPublicPage(new Request('https://orbit.example/feed/no-profile/'), restrictedAssets, repo, a);
+    assert.equal(unknown?.status, 404);
+    assert.equal(unknown?.headers.get('location'), null);
+  });
+
   /* Feed bir dönem yalnız derleme zamanı markdown koleksiyonundan üretiliyordu:
    * canlıda yayımlanan hiçbir kayıt aboneye ulaşmıyordu, silinen kayıt ise
    * feed'de asılı kalıyordu. Bu testler RSS'in D1'e bakmaya devam etmesini

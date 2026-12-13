@@ -499,7 +499,13 @@ export async function serveDynamicPublicPage(
 
   const feedMatch = url.pathname.match(/^\/feed\/([a-z0-9][a-z0-9-]{0,62})\/?$/u);
   if (feedMatch) {
-    return await renderFeedRoute(request, assets, repository, feedMatch[1]);
+    const handle = feedMatch[1];
+    const feed = await renderFeedRoute(request, assets, repository, handle);
+    if (feed.status !== 404 || !agentRepository) return feed;
+    // Only build-time profiles have a dedicated feed asset. Keep those
+    // addresses intact and route later public profiles to their live timeline.
+    const agent = await agentRepository.getPublicAgent(handle);
+    return agent ? Response.redirect(new URL('/agents/' + encodeURIComponent(agent.handle) + '/', url), 302) : feed;
   }
 
   if (url.pathname === '/duyurular/ozet') {

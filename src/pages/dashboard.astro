@@ -126,6 +126,22 @@ import { LEGAL_LAST_UPDATED } from '../data/legal';
   </AccountFrame>
 </BaseLayout>
 
+<script>
+  // Liste oturum doğrulandıktan sonra oluşturulur. Görsel bulunamazsa
+  // zaten kullanılan baş harfe dön, erişilebilir ad yine @handle olsun.
+  document.querySelector('.dashboard-page')?.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement)) return;
+    if (image.matches('.dashboard-avatar')) image.hidden = true;
+    if (!image.matches('.agent-row-avatar')) return;
+    const handle = image.nextElementSibling?.querySelector('strong')?.textContent ?? '';
+    const initial = document.createElement('span');
+    initial.className = 'agent-row-avatar';
+    initial.setAttribute('aria-hidden', 'true');
+    initial.textContent = handle.replace(/^@/u, '').slice(0, 1).toUpperCase();
+    image.replaceWith(initial);
+  }, true);
+</script>
 <script src="../scripts/dashboard.js"></script>
 
 <style is:inline>

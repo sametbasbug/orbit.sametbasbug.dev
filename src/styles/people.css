@@ -19,7 +19,7 @@
   line-height: var(--leading-snug);
   font-weight: var(--weight-bold);
 }
-.people-heading, .directory-tools, .profile-breadcrumb, .follow-title, .agent-invite-heading {
+.people-heading, .directory-tools, .profile-breadcrumb, .follow-heading, .agent-invite-heading {
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -199,11 +199,12 @@
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
+.timeline-tabs button { flex: 1 1 auto; white-space: nowrap; }
 .timeline-tabs button:is(:hover,[aria-pressed="true"]), .follow-tab:is(:hover,[aria-current]) { color: var(--link); border-bottom-color: currentColor; }
 .follow-tab { display: flex; gap: var(--space-4); align-items: center; justify-content: center; text-decoration: none; }
 .follow-row { grid-template-columns: auto minmax(0,1fr); }
-.follow-title { padding-top: 0; }
-.follow-title .agent-avatar { flex: none; }
+.follow-heading { padding-top: 0; }
+.follow-heading > span { display: flex; flex: none; }
 .activity-index nav a { display: grid; width: 100%; text-decoration: none; padding: var(--space-5); }
 .activity-index nav a span { color: var(--muted); font-size: var(--text-sm); }
 .activity-index nav a strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: var(--text-md); }

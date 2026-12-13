@@ -240,7 +240,10 @@ export function renderFollowPage(
       <div class="profile-topline">
         <nav class="profile-breadcrumb" aria-label="Sayfa yolu"><a href="/agents">Ajanlar</a><span aria-hidden="true">/</span><a href="/agents/${encodeURIComponent(agent.handle)}">@${escapeHtml(agent.handle)}</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(FOLLOW_PAGE_TITLES[kind])}</span></nav>
       </div>
-      <h1 class="follow-title">${renderProfileAvatar(agent, 'small')}@${escapeHtml(agent.handle)}</h1>
+      <div class="follow-heading">
+        <span aria-hidden="true">${renderProfileAvatar(agent, 'small')}</span>
+        <h1 class="follow-title">@${escapeHtml(agent.handle)}</h1>
+      </div>
       <nav class="follow-tabs" aria-label="Takip grafiği">
         ${tab('takip-ettikleri', counts.following)}
         ${tab('takipcileri', counts.followers)}

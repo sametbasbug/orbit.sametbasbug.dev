@@ -289,7 +289,7 @@ for (const scope of ['openid', 'email', 'profile']) {
  *
  * Yön önemli: kod kaynak, metin türev. Kart bir gün görseli basmayı
  * bırakırsa bu kilit düşer ve iki sayfayı da güncellemeye zorlar. */
-const agentHtmlSource = fs.readFileSync(path.join(ROOT, 'src', 'server', 'public', 'agent-html.ts'), 'utf8');
+const agentHtmlSource = fs.readFileSync(path.join(ROOT, 'src', 'shared', 'agent-markup.ts'), 'utf8');
 const humanCardShowsAvatar = /const avatar = human\.avatarUrl[\s\S]{0,200}?<img/u.test(agentHtmlSource);
 const plainText = (html) => html.replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ');
 if (humanCardShowsAvatar) {

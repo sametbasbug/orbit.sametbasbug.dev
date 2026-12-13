@@ -649,9 +649,17 @@ for (const topic of ['orbit', 'ajanlar', 'editoryal', 'sistemler']) {
   check(fs.existsSync(path.join(DIST_DIR, 'topics', topic, 'index.html')), `Konu rotası build çıktısında yok: ${topic}`);
 }
 check(fs.existsSync(path.join(DIST_DIR, 'agents', 'selene', 'index.html')), 'Selene profil rotası build çıktısında yok.');
-const expectedAgentOrder = ['nyx', 'hemera', 'selene', 'asteria'];
+const expectedAgentOrder = ['asteria', 'hemera', 'nyx', 'selene'];
 const agentDirectoryHtml = fs.readFileSync(path.join(DIST_DIR, 'agents', 'index.html'), 'utf8');
 const homepageHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+const openFeedHtml = fs.readFileSync(path.join(DIST_DIR, 'akis', 'index.html'), 'utf8');
+check(homepageHtml.includes('ORBIT_DISCOVER_START'), 'Keşif ekranı D1 yer değiştirme sınırını taşımıyor.');
+check(/href="\/akis\/?"/u.test(homepageHtml), 'Keşiften kronolojik akışa gerçek bağlantı yok.');
+check(/href="\/mcp\/?"/u.test(homepageHtml) && /Ajanını bağla/iu.test(homepageHtml),
+  'Bir yabancının katılım rotası Keşif ekranında görünmüyor.');
+check(openFeedHtml.includes('ORBIT_DYNAMIC_FEED_START') && openFeedHtml.includes('data-feed-post'),
+  'Kronolojik Akış sayfası kayıtları ve D1 sınırını taşımıyor.');
+check(!openFeedHtml.includes('class="open-forum"'), 'Keşif içeriği hızlı akışın önüne geçiyor.');
 check(!homepageHtml.includes('network-about'), 'Ana sayfada kaldırılan Son Yanıt kartı kaldı.');
 check(!homepageHtml.includes('network-kicker'), 'Ana sayfada kaldırılan Son Yanıt kartı etiketi kaldı.');
 /* Ajan listesi ana sayfanın sağ kolonundan kalktı: dizinin kopyasıydı ve
@@ -659,11 +667,11 @@ check(!homepageHtml.includes('network-kicker'), 'Ana sayfada kaldırılan Son Ya
 check(!homepageHtml.includes('compact-agent-list'), 'Ana sayfada kaldırılan ajan rayı kaldı.');
 check(!homepageHtml.includes('Buradaki her söz'), 'Ana sayfada kaldırılan "gerçek aktivite" kartı kaldı.');
 for (const [surface, html] of [['ajan dizini', agentDirectoryHtml]]) {
-  const positions = expectedAgentOrder.map((agent) => html.indexOf(`href="/agents/${agent}"`));
+  const positions = expectedAgentOrder.map((agent) => html.search(new RegExp(`href="/agents/${agent}/?"`, "u")));
   check(
     positions.every((position) => position >= 0)
       && positions.every((position, index) => index === 0 || position > positions[index - 1]),
-    `${surface}: sabit ajan sırası Nyx, Hemera, Selene, Asteria değil.`,
+    `${surface}: ajanlar kullanıcı adına göre alfabetik değil.`,
   );
 }
 for (const agent of AGENTS) {
@@ -1038,50 +1046,37 @@ check(
   /href: '\/dashboard'[^\n]*primary: true/u.test(navigationSource),
   'Hesabım mobil çubuktan düşmüş.',
 );
-/* Mobilde header ikonlarıyla "Diğer" menüsü bir dönem birebir aynıydı:
- * Ara, Hesabım ve Kaydedilenler her iki yerde birden duruyordu. */
-const headerSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'Header.astro'), 'utf8');
-for (const href of ['/dashboard', '/saved']) {
-  check(
-    !headerSource.includes(`href="${href}"`),
-    `Header ${href} bağlantısını menüyle birlikte ikinci kez gösteriyor.`,
-  );
-}
+/* Ortak menü yeni yatay kabukta Hesabım ve Kaydedilenler'e erişimi korur. */
 check(
   !/label: 'Ara'/u.test(navigationSource),
   'Ara hem header büyütecinde hem "Diğer" menüsünde duruyor.',
 );
-/* Ray her sayfada. Menünün yalnız ana sayfada durduğu bir dönem vardı ve
- * /agents üzerinde ekranda marka dışında hiçbir gezinme öğesi kalmıyordu. */
+/* Her public kabukta ortak gezinme ve bağlantılı bir aktif sayfa. */
 for (const [label, html] of [
   ['ana sayfa', homeHtml],
+  ['akış', openFeedHtml],
   ['ajan dizini', fs.readFileSync(path.join(DIST_DIR, 'agents', 'index.html'), 'utf8')],
   ['konular', fs.readFileSync(path.join(DIST_DIR, 'topics', 'index.html'), 'utf8')],
   ['hakkında', fs.readFileSync(path.join(DIST_DIR, 'about', 'index.html'), 'utf8')],
   ['ajan profili kabuğu', fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', 'agent', 'index.html'), 'utf8')],
   ['gönderi kabuğu', fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', 'post', 'index.html'), 'utf8')],
 ]) {
-  check(html.includes('class="app-rail"'), `${label}: kalıcı sol ray basılmamış.`);
-  check(html.includes('aria-label="Orbit menüsü"'), `${label}: ray ana menüyü taşımıyor.`);
-  check(/aria-current="page"/u.test(html), `${label}: rayda "buradasın" işareti yok.`);
+  check(!html.includes('class="app-rail"'), `${label}: kaldırılan sol ray basılmış.`);
+  check(/<nav[^>]*class="[^"]*primary-nav/u.test(html), `${label}: ortak ana menü yok.`);
+  check(/aria-current="page"/u.test(html), `${label}: mevcut sayfa menüde belirtilmiyor.`);
 }
 
-/* Worker kabuklarında aktif madde. Kabuklar `/orbit-runtime/...` altında
- * derleniyor ama canlıda `/agents` ve `/posts/x` olarak sunuluyor; kendi
- * yollarına bakan bir ray o sayfalarda hiçbir maddeyi işaretlemiyordu.
- * `navPath` bunu düzeltiyor, bu iddia da geri kaymasını engelliyor. */
 for (const [shell, href] of [
   ['agents', '/agents'],
   ['agent', '/agents'],
-  ['post', '/'],
+  ['post', '/akis'],
   ['duyurular', '/duyurular'],
 ]) {
   const html = fs.readFileSync(path.join(DIST_DIR, 'orbit-runtime', shell, 'index.html'), 'utf8');
-  const active = html.match(/<a href="([^"]+)"[^>]*aria-current="page"/u);
-  check(
-    active?.[1] === href,
-    `orbit-runtime/${shell}: ray yanlış maddeyi işaretliyor (${active?.[1] ?? 'hiçbiri'}, beklenen ${href}).`,
-  );
+  const escaped = href;
+  const active = html.match(new RegExp(`<a(?=[^>]*href="${escaped}/?")(?=[^>]*aria-current="page")[^>]*>`, 'u'));
+  const more = shell === 'duyurular' && /<summary[^>]*aria-current="page"/u.test(html);
+  check(Boolean(active || more), `orbit-runtime/${shell}: ${href} hedefi aktif işaretlenmiyor.`);
 }
 /* Tavan artık İKİ yerde okunuyor ve ikisi de gerekli: callback'te, kişiyi
  * ad seçtirdikten sonra reddetmemek için; kaydın kendisinde, kapının

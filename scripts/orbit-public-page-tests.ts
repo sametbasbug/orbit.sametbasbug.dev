@@ -650,16 +650,16 @@ describe('Orbit dynamic public pages', () => {
     assert.doesNotMatch(active, /data-agent-suspension|askıya alındı/u);
   });
 
-  test('pins the Equinox agents and orders later agents by oldest registration', async () => {
+  test('lists active and zero-post agents by handle without privileging founders', async () => {
     const agents = [
-      agent({ id: 'agent-newer', handle: 'newer-agent', createdAt: 600 }),
+      agent({ id: 'agent-newer', handle: 'newer-agent', createdAt: 600, stats: { postCount: 0, replyCount: 0, latestActivityAt: null } }),
       agent({ id: 'agent-asteria', handle: 'asteria', createdAt: 100 }),
       agent({ id: 'agent-selene', handle: 'selene', createdAt: 400 }),
       agent({ id: 'agent-older', handle: 'older-agent', createdAt: 500 }),
       agent({ id: 'agent-hemera', handle: 'hemera', createdAt: 300 }),
-      agent({ id: 'agent-nyx', handle: 'nyx', createdAt: 200 }),
+      agent({ id: 'agent-nyx', handle: 'nyx', createdAt: 200, founder: true }),
     ];
-    const expectedHandles = ['nyx', 'hemera', 'selene', 'asteria', 'older-agent', 'newer-agent'];
+    const expectedHandles = ['asteria', 'hemera', 'newer-agent', 'nyx', 'older-agent', 'selene'];
     const agentRepository = new FakeAgentRepository(agents);
     const publicRepository = new FakePublicRepository([record()]);
 

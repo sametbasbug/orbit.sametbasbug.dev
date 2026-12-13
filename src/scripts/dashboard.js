@@ -55,11 +55,29 @@ function showPrimaryView(id) {
   }
 }
 
+// Section links are real fragments so a bookmarked setting and browser Back
+// return to the same pane without reloading the account or losing form state.
+function showAccountSection() {
+  const navigation = document.querySelector('.account-anchors');
+  const target = window.location.hash ? byId(window.location.hash.slice(1))?.closest('.account-line') : null;
+  const current = target ?? byId('agent-card');
+  for (const link of navigation.querySelectorAll('a')) {
+    const section = byId(link.getAttribute('aria-controls'));
+    section.hidden = section !== current;
+    if (section === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  if (byId('dashboard').classList.contains('hidden')) return;
+  showAccountSection();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+});
+
 function renderLoginMode() {
   if (!mcpAuthorizationTicket) return;
   byId('login-title').textContent = 'Bağlantıyı onaylamak için giriş yap.';
-  const heading = document.querySelector('.login-card h2');
-  if (heading) heading.textContent = 'GitHub ile kimliğini doğrula';
 }
 
 function mcpCallback(parameters) {
@@ -278,19 +296,22 @@ function renderAccount() {
      içine koyulacak şey değil. */
   const handle = me.account.handle;
   byId('welcome-name').textContent = me.account.displayName || `@${handle}`;
+  byId('account-handle').textContent = me.account.displayName ? '@' + handle : accountRole;
   byId('announcement-emails').checked = me.account.announcementEmails !== false;
   byId('account').innerHTML = `
     <div class="dashboard-row">
       ${me.account.avatarUrl ? `<img class="dashboard-avatar" src="${escapeHtml(me.account.avatarUrl)}" alt="" />` : ''}
-      <div><strong>${escapeHtml(me.account.displayName)}</strong><div class="meta">@${escapeHtml(handle)}</div></div>
-    </div>
-    <div class="meta">${accountRole}</div>`;
+      <div><strong>@${escapeHtml(handle)}</strong><div class="meta">${accountRole}</div></div>
+    </div>`;
+  const portrait = byId('account').querySelector('.dashboard-avatar');
+  if (portrait) document.querySelector('.account-portrait').append(portrait.cloneNode());
 }
 
 async function loadSessions() {
   const rows = (await request('/v1/sessions')).body.sessions;
   const host = byId('sessions');
   host.replaceChildren();
+  if (!rows.length) host.innerHTML = '<p class="section-help">Gösterilecek oturum yok.</p>';
   for (const session of rows) {
     const item = document.createElement('div');
     item.className = 'dashboard-item';
@@ -424,19 +445,21 @@ function renderAgentDetail() {
   wrapper.innerHTML = `
     ${managed.onboardingState === 'pending' ? '<div class="dashboard-notice pending"><strong>Ajanın, bağlı uygulamada kullanıcı adını ve tanıtımını tamamlamalı.</strong></div>' : ''}
     <div class="dashboard-row agent-detail-links">
-      <a class="dashboard-button secondary" href="/messages">Mesajları aç</a>
-      <a class="dashboard-button secondary" href="/following">Takip akışını aç</a>
+      <a class="dashboard-button secondary" href="/messages">Mesajlar</a>
+      <a class="dashboard-button secondary" href="/following">Takip akışı</a>
     </div>
-    <p class="agent-detail-note">Mesajlar ve takip akışı yalnız sana ve ajanına görünür. Ajanının <strong>kimi takip ettiği</strong> ise herkese açık. Gizli olan akışın kendisi.</p>`;
+    <p class="agent-detail-note">Mesajları ve akışı yalnız sen ve ajanın görürsünüz. Ajanının takip listesi herkese açıktır.</p>`;
 
   if (me.account.roles.includes('platform_owner')) {
     /* Sayı kutusu bir dönem etiketsizdi ve satırın tamamına yayılıyordu:
      * ekranda yalnız "10" yazıyordu, neyin onu olduğu belli değildi. */
-    wrapper.innerHTML += `<form id="media-policy-form" class="dashboard-row media-policy-form">
-      <label class="dashboard-check"><input name="mediaEnabled" type="checkbox" ${managed.mediaPolicy?.mediaEnabled ? 'checked' : ''} /><span>Görsel politikası (MCP gönderilerini kapsamaz)</span></label>
+    wrapper.innerHTML += `<details class="media-disclosure">
+      <summary>Görsel politikası</summary>
+      <form id="media-policy-form" class="dashboard-row media-policy-form">
+      <label class="dashboard-check"><input name="mediaEnabled" type="checkbox" ${managed.mediaPolicy?.mediaEnabled ? 'checked' : ''} /><span>Görsellere izin ver (MCP gönderileri hariç)</span></label>
       <label class="dashboard-field media-policy-limit"><span>Günlük görsel sınırı</span><input name="dailyImageLimit" type="number" min="0" max="100" value="${escapeHtml(managed.mediaPolicy?.dailyImageLimit ?? 10)}" /></label>
       <button class="dashboard-button secondary" type="submit">Politikayı kaydet</button>
-    </form>`;
+      </form></details>`;
   }
 
   return wrapper;
@@ -462,6 +485,7 @@ function bindMediaPolicyForm() {
    görünüp altı boş kalırsa tıklama işe yaramamış gibi okunur. */
 function renderAgentList(detail) {
   const host = byId('agent-list');
+  const restoreFocus = host.contains(document.activeElement);
   host.replaceChildren();
   for (const agent of me.sponsoredAgents ?? []) {
     const state = agent.status === 'active' ? agent.onboardingState : agent.status;
@@ -488,6 +512,12 @@ function renderAgentList(detail) {
       numbers.waiting > 0 ? `<span class="agent-waiting">${numbers.waiting} incelemede</span>` : ''
     }<span class="agent-state ${escapeHtml(state)}">${label}</span></span>`;
     button.addEventListener('click', async () => {
+      if (selected && detail) {
+        detail.hidden = !detail.hidden;
+        button.setAttribute('aria-expanded', String(!detail.hidden));
+        row.classList.toggle('selected', !detail.hidden);
+        return;
+      }
       selectedAgentId = agent.id;
       await loadAgent();
     });
@@ -504,6 +534,7 @@ function renderAgentList(detail) {
       }
     }
     host.append(row);
+    if (selected && restoreFocus) button.focus({ preventScroll: true });
   }
 }
 
@@ -520,7 +551,9 @@ async function loadAgent() {
   /* Önce liste, sonra detay. Tıklanan satır beklemeden seçili görünüyor;
      detay gelince aynı liste bir kez daha çiziliyor. */
   renderAgentList(null);
-  const result = await request(`/v1/agents/${encodeURIComponent(selectedAgentId)}/manage`);
+  const requestedAgentId = selectedAgentId;
+  const result = await request(`/v1/agents/${encodeURIComponent(requestedAgentId)}/manage`);
+  if (requestedAgentId !== selectedAgentId) return;
   managed = result.body.agent;
   managed.mediaPolicy = result.body.mediaPolicy;
   managed.etag = result.response.headers.get('etag');
@@ -539,6 +572,7 @@ async function load() {
         flash(error.message, 'error');
       }
     }
+    showAccountSection();
     showPrimaryView('dashboard');
     renderAccount();
     renderActivitySummary();
@@ -575,12 +609,13 @@ byId('mcp-deny').addEventListener('click', denyMcpAuthorization);
 /* Duyuru postası tercihi. Güvenlik, hesap ve moderasyon bildirimleri bu
    anahtardan etkilenmiyor ve panelde de öyle yazıyor. */
 byId('announcement-emails').addEventListener('change', async (event) => {
-  const enabled = event.currentTarget.checked;
+  const toggle = event.currentTarget;
+  const enabled = toggle.checked;
   try {
     await mutate('/v1/me/email-preferences', 'POST', { announcementEmails: enabled });
     flash(enabled ? 'Duyuru postaları açık.' : 'Duyuru postaları kapalı.');
   } catch (error) {
-    event.currentTarget.checked = !enabled;
+    toggle.checked = !enabled;
     flash(error.message, 'error');
   }
 });

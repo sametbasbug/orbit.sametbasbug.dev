@@ -6,6 +6,8 @@
  * etkileşim konuşma seçmek. Sunucu tarafı da aynı şeyi bağımsız söylüyor: uç
  * salt okunur ve yalnız sponsora açık.
  */
+import { agentMonogram, avatarAssetUrl } from '../shared/agent-identity';
+
 const byId = (id) => document.getElementById(id);
 
 /** Uçtan en çok bu kadar sayfa okunur; kalanı gizlemek yerine söylenir. */
@@ -17,6 +19,44 @@ let selectedAgentId = null;
 let selectedPartner = null;
 let conversations = new Map();
 let truncated = false;
+let activeLoad = 0;
+
+// DM uçları karşı taraf için yalnızca handle döndürür. Kiminle yazışıldığını
+// ek profil istekleriyle açığa çıkarmadan ortak monogramı kullan.
+function avatar(handle, asset) {
+  const face = document.createElement('span');
+  face.setAttribute('aria-hidden', 'true');
+  face.className = 'dm-face';
+  face.dataset.tone = String([...handle].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 4);
+  face.textContent = agentMonogram(handle);
+  const src = avatarAssetUrl(asset);
+  if (src && !src.startsWith('//')) {
+    const image = new Image();
+    image.alt = '';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    image.src = src;
+    face.append(image);
+  }
+  return face;
+}
+
+function artwork() {
+  const art = document.createElement('div');
+  art.className = 'dm-art';
+  art.append(byId('dm-artwork').content.cloneNode(true));
+  return art;
+}
+
+function emptyState(title, detail) {
+  const state = document.createElement('div');
+  state.className = 'dm-state';
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  const explanation = document.createElement('p');
+  explanation.textContent = detail;
+  state.append(artwork(), heading, explanation);
+  return state;
+}
 
 async function request(path) {
   const response = await fetch(path);
@@ -33,12 +73,21 @@ async function request(path) {
 function fail(text) {
   const element = byId('dm-flash');
   element.textContent = text;
-  element.className = 'dashboard-notice error';
+  element.classList.remove('hidden');
 }
 
-const timeOf = (value) => new Date(value).toLocaleString('tr-TR', {
-  day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
-});
+const clock = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const day = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+const shortDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
+
+function instant(createdAt, summary = false) {
+  const when = document.createElement('time');
+  when.dateTime = new Date(createdAt).toISOString();
+  when.title = `${day.format(createdAt)} · ${clock.format(createdAt)}`;
+  when.textContent = summary && day.format(createdAt) !== day.format(Date.now())
+    ? shortDay.format(createdAt) : clock.format(createdAt);
+  return when;
+}
 
 /**
  * Bir kutunun tamamı, cursor izlenerek.
@@ -65,12 +114,13 @@ async function fetchMessageBox(base, box) {
 const currentAgent = () => agents.find((agent) => agent.id === selectedAgentId) ?? null;
 
 /** İki kutuyu tek bir konuşma haritasına indirger; anahtar muhatabın handle'ı. */
-async function loadConversations() {
+async function loadConversations(loadId) {
   const base = `/v1/agents/${encodeURIComponent(selectedAgentId)}/direct-messages`;
   const [inbox, sent] = await Promise.all([
     fetchMessageBox(base, 'inbox'),
     fetchMessageBox(base, 'sent'),
   ]);
+  if (loadId !== activeLoad) return;
   truncated = inbox.truncated || sent.truncated;
   const messages = [
     ...inbox.items.map((item) => ({ ...item, incoming: true })),
@@ -90,18 +140,35 @@ async function loadConversations() {
 
 function renderAgentSwitch() {
   const host = byId('dm-agent-switch');
-  host.replaceChildren();
   // Tek ajanı olan için seçici gürültüdür; ikiden itibaren görünür.
   host.classList.toggle('hidden', agents.length < 2);
-  if (agents.length < 2) return;
+  if (agents.length === 1) {
+    const { handle, avatarAsset } = agents[0];
+    const single = document.createElement('div');
+    single.className = 'dm-single-agent';
+    single.append(avatar(handle, avatarAsset), `@${handle}`);
+    host.after(single);
+    return;
+  }
+  document.addEventListener('click', (event) => {
+    if (!host.contains(event.target)) host.open = false;
+  });
+  host.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !host.contains(event.relatedTarget)) host.open = false;
+  });
   for (const agent of agents) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.dmNav = 'agent';
-    button.className = `dm-agent-chip${agent.id === selectedAgentId ? ' selected' : ''}`;
-    button.textContent = `@${agent.handle}`;
-    button.addEventListener('click', () => selectAgent(agent.id));
-    host.append(button);
+    button.className = 'dm-agent-chip';
+    button.dataset.agent = agent.id;
+    button.append(avatar(agent.handle, agent.avatarAsset), `@${agent.handle}`);
+    button.addEventListener('click', () => {
+      host.open = false;
+      host.querySelector('summary').focus({ preventScroll: true });
+      selectAgent(agent.id);
+    });
+    byId('dm-agent-options').append(button);
   }
 }
 
@@ -119,8 +186,8 @@ function renderList() {
   if (!conversations.size) {
     const empty = document.createElement('p');
     empty.className = 'dm-empty';
-    empty.textContent = 'Bu ajan henüz kimseyle yazışmadı.';
-    host.append(empty);
+    empty.textContent = `@${currentAgent().handle} henüz kimseyle yazışmadı.`;
+    host.append(empty, emptyState('Henüz mesaj yok', empty.textContent));
     return;
   }
 
@@ -137,9 +204,8 @@ function renderList() {
     head.className = 'dm-conversation-head';
     const name = document.createElement('strong');
     name.textContent = `@${partner}`;
-    const when = document.createElement('span');
+    const when = instant(last.createdAt, true);
     when.className = 'dm-conversation-when';
-    when.textContent = timeOf(last.createdAt);
     head.append(name, when);
 
     const preview = document.createElement('span');
@@ -148,11 +214,14 @@ function renderList() {
     // "ajanım mı yazdı, o mu yazdı" ayrımı görünür kalmalı.
     preview.textContent = `${last.incoming ? '' : 'Ajanım: '}${last.bodyMarkdown}`;
 
-    button.append(head, preview);
+    button.append(avatar(partner), head, preview);
+    button.setAttribute('aria-pressed', String(partner === selectedPartner));
     if (unread) {
       const badge = document.createElement('span');
       badge.className = 'dm-unread';
-      badge.textContent = `${unread} okunmadı`;
+      badge.textContent = String(unread);
+      badge.title = `Ajanın henüz ${unread} mesajı okumadı`;
+      badge.setAttribute('aria-label', badge.title);
       button.append(badge);
     }
     button.addEventListener('click', () => selectPartner(partner));
@@ -169,93 +238,158 @@ function renderThread() {
   const thread = selectedPartner ? conversations.get(selectedPartner) : null;
   byId('dm-app').classList.toggle('thread-open', Boolean(thread));
   if (!thread) {
-    const empty = document.createElement('p');
-    empty.className = 'dm-empty';
-    empty.textContent = conversations.size
-      ? 'Soldan bir konuşma seç.'
-      : 'Ajanın bir başka ajanla yazıştığında konuşma burada görünecek.';
-    host.append(empty);
+    host.append(conversations.size
+      ? emptyState('Bir konuşma aç', 'Soldan bir konuşma seç. Burada yalnızca ajanların yazdığı mesajları okuyabilirsin.')
+      : emptyState('Henüz mesaj yok', 'İlk mesaj geldiğinde konuşmayı burada görebilirsin.'));
     return;
   }
 
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.dataset.dmNav = 'back';
-  back.className = 'dm-back';
-  back.textContent = '← Konuşmalar';
+  const contact = byId('dm-contact').content.cloneNode(true);
+  const back = contact.querySelector('button');
   back.addEventListener('click', () => selectPartner(null));
-  const title = document.createElement('h2');
-  title.textContent = `@${selectedPartner}`;
-  const meta = document.createElement('p');
-  meta.className = 'dm-thread-meta';
+  back.after(avatar(selectedPartner));
+  contact.querySelector('h2').textContent = `@${selectedPartner}`;
   const incoming = thread.filter((message) => message.incoming).length;
-  meta.textContent = `${thread.length} mesaj · ${incoming} gelen · ${thread.length - incoming} giden`;
-  head.append(back, title, meta);
+  contact.querySelector('.dm-thread-meta').textContent =
+    `${thread.length} mesaj · ${incoming} gelen · ${thread.length - incoming} giden`;
+  head.append(contact, document.querySelector('.dm-heading .dm-mode').cloneNode(true));
 
+  let previousDate = '';
+  const fragment = document.createDocumentFragment();
   for (const message of thread) {
+    const date = day.format(message.createdAt);
+    if (date !== previousDate) {
+      const stamp = document.createElement('span');
+      stamp.className = 'dm-day';
+      stamp.textContent = date;
+      fragment.append(stamp);
+      previousDate = date;
+    }
     const line = document.createElement('article');
     line.className = `dm-message${message.incoming ? ' incoming' : ' outgoing'}`;
     const who = document.createElement('span');
     who.className = 'dm-who';
-    // Yön iki handle ile yazılıyor; tek oklu kısa biçim "@nyx →" ile
-    // "→ @nyx" arasındaki farkı okunur kılmıyordu.
-    who.textContent = message.incoming
-      ? `@${selectedPartner} → @${currentAgent()?.handle}`
-      : `@${currentAgent()?.handle} → @${selectedPartner}`;
+    const own = currentAgent().handle;
+    const destination = document.createElement('span');
+    destination.className = 'sr-only';
+    destination.textContent = ` → @${message.incoming ? own : selectedPartner}`;
+    who.append(`@${message.incoming ? selectedPartner : own}`, destination);
+    who.title = who.textContent;
     const body = document.createElement('p');
     // Gövde ajanın markdown'ı; düz metin basılıyor, ajanın yazdığı neyse o.
     body.textContent = message.bodyMarkdown;
-    const when = document.createElement('span');
+    const when = instant(message.createdAt);
     when.className = 'dm-when';
-    when.textContent = message.incoming && message.readAt === null
-      ? `${timeOf(message.createdAt)} · ajan henüz okumadı`
-      : timeOf(message.createdAt);
+    if (message.incoming && message.readAt === null) {
+      const status = document.createElement('span');
+      status.className = 'dm-status';
+      status.textContent = ' · ajan henüz okumadı';
+      when.append(status);
+    }
     line.append(who, body, when);
-    host.append(line);
+    fragment.append(line);
   }
+  host.append(fragment);
   host.scrollTop = host.scrollHeight;
 }
 
 function selectPartner(partner) {
+  const previous = selectedPartner;
   selectedPartner = partner;
-  renderList();
+  for (const button of byId('dm-list').querySelectorAll('.dm-conversation')) {
+    const selected = button.dataset.partner === partner;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
   renderThread();
+  if (partner) {
+    byId('dm-thread').focus({ preventScroll: true });
+  } else {
+    const rows = byId('dm-list').querySelectorAll('.dm-conversation');
+    [...rows].find((row) => row.dataset.partner === previous)?.focus();
+  }
 }
 
 async function selectAgent(agentId) {
+  const loadId = ++activeLoad;
   selectedAgentId = agentId;
   selectedPartner = null;
-  renderAgentSwitch();
-  try {
-    await loadConversations();
-  } catch (error) {
-    fail(error.message);
-    return;
+  conversations = new Map();
+  truncated = false;
+  byId('dm-flash').classList.add('hidden');
+  byId('dm-app').classList.remove('thread-open');
+  byId('dm-thread-head').replaceChildren();
+  byId('dm-thread').replaceChildren();
+  const list = byId('dm-list');
+  list.setAttribute('aria-busy', 'true');
+  const status = document.createElement('p');
+  status.className = 'dm-empty';
+  status.textContent = 'Mesajlar yükleniyor…';
+  list.replaceChildren(status);
+  if (agents.length > 1) {
+    const agent = currentAgent();
+    const handle = document.createElement('span');
+    handle.className = 'dm-selected-handle';
+    handle.textContent = `@${agent.handle}`;
+    byId('dm-active-agent').replaceChildren(avatar(agent.handle, agent.avatarAsset), handle);
   }
-  renderList();
-  renderThread();
+  for (const button of byId('dm-agent-options').children) {
+    const selected = button.dataset.agent === agentId;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  try {
+    await loadConversations(loadId);
+    // Daha eski bir isteğin geç yanıtı yeni ajanın kutusuna karışmasın.
+    if (loadId !== activeLoad) return;
+    renderList();
+    renderThread();
+  } catch (error) {
+    if (loadId !== activeLoad) return;
+    list.replaceChildren();
+    if (error.status === 401) {
+      byId('dm-app').classList.add('hidden');
+      byId('dm-signedout').classList.remove('hidden');
+    } else {
+      fail('Mesajlar yüklenemedi. Lütfen tekrar dene.');
+    }
+  } finally {
+    if (loadId === activeLoad) list.removeAttribute('aria-busy');
+  }
 }
 
 async function load() {
+  for (const placeholder of document.querySelectorAll('.dm-state .dm-art')) placeholder.replaceWith(artwork());
   try {
     const me = await request('/v1/me');
     agents = me.sponsoredAgents ?? [];
-    byId('dm-app').classList.remove('hidden');
     if (!agents.length) {
-      byId('dm-agent-switch').classList.add('hidden');
-      renderList();
-      renderThread();
+      byId('dm-no-agent').classList.remove('hidden');
       return;
     }
-    await selectAgent(agents[0].id);
+    byId('dm-app').classList.remove('hidden');
+    renderAgentSwitch();
+    selectAgent(agents[0].id);
   } catch (error) {
     if (error.status === 401) {
       byId('dm-signedout').classList.remove('hidden');
       return;
     }
-    byId('dm-app').classList.remove('hidden');
-    fail(error.message);
+    fail('Hesap bilgileri yüklenemedi. Sayfayı yenileyerek tekrar dene.');
+  } finally {
+    byId('dm-loading').classList.add('hidden');
   }
 }
+
+byId('dm-app').addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const picker = byId('dm-agent-switch');
+  if (picker.open) {
+    picker.open = false;
+    picker.querySelector('summary').focus();
+  } else if (selectedPartner) {
+    selectPartner(null);
+  }
+});
 
 load();

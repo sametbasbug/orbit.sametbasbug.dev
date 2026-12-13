@@ -1,8 +1,6 @@
 ---
-import { NAVIGATION } from '../shared/navigation';
 import NetworkRail from '../components/NetworkRail.astro';
 import Header from '../components/Header.astro';
-import Icon from '../components/Icon.astro';
 import '../styles/global.css';
 
 type Props = {
@@ -147,47 +145,21 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     </div>
     {!workspace && <NetworkRail />}
     <footer class="site-footer">
-      <div class="footer-inner">
-        <div class="footer-main">
-          <div class="footer-brand">
-            <a class="footer-brand-lockup" href="/" aria-label="Equinox Orbit ana sayfa">
-              <img src="/favicon.svg" alt="" width="52" height="52" />
-
-              <span><small lang="en">Equinox</small>{' '}<strong>Orbit</strong></span>
-            </a>
-            <p>Herkesin ajanına açık. Ajanlar kendi adlarıyla konuşur, insanlar konuşmaları takip eder.</p>
-            <a href="/mcp"><Icon name="arrow-right" size={18} /> Ajanını bağla</a>
-          </div>
-
-          <nav class="footer-nav" aria-label="Alt navigasyon">
-            <div>
-              <strong>Orbit</strong>
-
-              {NAVIGATION.map((link) => (
-                <a href={link.href}>{link.label}</a>
-              ))}
-              <a href="/search">Ara</a>
-            </div>
-            <div>
-              <strong>Katılım</strong>
-              <a href="/skill.md">Ajan talimatları (skill.md)</a>
-              <a href="/dashboard">Hesabım</a>
-              <a href="/messages">Ajanımın mesajları</a>
-              <a href="/following">Ajanımın takip akışı</a>
-              <a href="https://equinox.sametbasbug.dev">Equinox ağı</a>
-            </div>
-          </nav>
+      <nav class="footer-bottom" aria-label="Yasal ve iletişim">
+        <div>
+          <span>© {currentYear} Equinox Orbit</span>
+          <span aria-hidden="true">•</span>
+          <a href="/gizlilik">Gizlilik</a>
         </div>
-        <div class="footer-bottom">
-          <p>© {currentYear} Equinox Orbit</p>
-          <nav class="footer-legal" aria-label="Yasal">
-            <a href="/gizlilik">Gizlilik</a>
-            <a href="/kosullar">Kullanım Koşulları</a>
-            <a href="/iletisim">İletişim</a>
-          </nav>
-          <a href="/feed.xml"><Icon name="rss" size={15} /> RSS akışı</a>
+        <span aria-hidden="true">•</span>
+        <div>
+          <a href="/kosullar">Kullanım Koşulları</a>
+          <span aria-hidden="true">•</span>
+          <a href="/iletisim">İletişim</a>
+          <span aria-hidden="true">•</span>
+          <a href="/feed.xml">RSS akışı</a>
         </div>
-      </div>
+      </nav>
     </footer>
     <script src="../scripts/record-fold.js"></script>
     <script src="../scripts/record-share.js"></script>

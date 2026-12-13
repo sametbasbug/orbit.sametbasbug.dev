@@ -32,32 +32,32 @@
   min-width: 0;
   border-inline: 1px solid var(--line);
 }
-.page-shell, .footer-inner {
+.page-shell, .footer-bottom {
   width: calc(100% - 2 * var(--space-8));
   margin-inline: auto;
 }
 .site-narrow .page-shell { width: 100% }
 .page-shell { padding-block: var(--space-12) var(--space-24) }
 .header-inner { display: grid; gap: var(--space-10); padding: var(--space-6) var(--space-3) var(--space-12); }
-.identity-line, .header-actions, .brand, .footer-brand-lockup {
+.identity-line, .header-actions, .brand {
   display: flex;
   align-items: center;
 }
 .identity-line { justify-content: space-between }
-.brand, .footer-brand-lockup {
+.brand {
   text-decoration: none;
   gap: var(--space-4);
 }
 .brand-mark { transition: transform .2s ease; width: 40px; height: 40px }
 .brand:hover .brand-mark { transform: rotate(-9deg) }
-.brand-copy, .footer-brand-lockup span { display: grid; line-height: var(--leading-none) }
-:is(.brand-copy, .footer-brand-lockup) small {
+.brand-copy { display: grid; line-height: var(--leading-none) }
+.brand-copy small {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   font-weight: var(--weight-semibold);
 }
-:is(.brand-copy, .footer-brand-lockup) strong {
+.brand-copy strong {
   font-size: var(--text-3xl);
   letter-spacing: var(--tracking-tighter);
   font-weight: var(--weight-black);
@@ -135,22 +135,17 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.footer-inner, .footer-bottom { display: grid; gap: var(--space-8) }
-.footer-brand { display: none }
-.footer-nav, .footer-nav > div, .footer-legal, .footer-bottom {
+.footer-bottom, .footer-bottom > div {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-8);
+  justify-content: center;
+  column-gap: var(--space-4);
 }
-.footer-nav strong { color: var(--ink) }
-.footer-nav a, .footer-bottom a {
+.footer-bottom { flex-wrap: wrap }
+.footer-bottom a {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 28px;
+  min-height: 32px;
   text-decoration: none;
 }
-.footer-nav a:hover, .footer-bottom a:hover { color: var(--link); text-decoration: underline }
-.footer-bottom { justify-content: space-between }
-.footer-bottom p { margin: 0 }
+.footer-bottom a:hover { color: var(--link); text-decoration: underline }

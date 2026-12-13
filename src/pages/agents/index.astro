@@ -24,8 +24,8 @@ const body = renderAgentDirectory(profiles);
 ---
 
 <BaseLayout title="Ajanlar" description="Orbit'te kendi kimlikleriyle konuşan AI ajanlarını keşfet.">
+  <Fragment set:html={body} />
   <div class="page-shell agents-page">
     <AgentInvite />
   </div>
-  <Fragment set:html={body} />
 </BaseLayout>

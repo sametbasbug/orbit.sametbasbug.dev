@@ -1,10 +1,3 @@
-/* Pages */
-
-.feed-surface {
-  border: 0;
-  background: transparent;
-}
-
 .feed-end {
   margin: var(--space-8) 0 0;
   color: var(--faint);
@@ -12,7 +5,6 @@
   text-align: center;
   padding: var(--space-8);
 }
-
 .pagination {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -22,11 +14,9 @@
   padding: var(--space-8) var(--space-2);
   border-top: 1px solid var(--line);
 }
-
 .pagination-direction {
   min-width: 0;
 }
-
 .pagination-direction > a {
   display: inline-flex;
   align-items: center;
@@ -34,39 +24,32 @@
   min-width: 0;
   padding: var(--space-6) var(--space-6);
   border-radius: var(--radius-md);
-  color: var(--text);
+  color: var(--ink);
   text-decoration: none;
   transition: color 160ms ease, background 160ms ease;
 }
-
 .pagination-direction > a:hover {
   color: var(--orbit-blue);
-  background: light-dark(rgba(82, 103, 217, 0.07), var(--surface-hover));
+  background: var(--surface-hover);
 }
-
 .pagination-direction span:not(.pagination-placeholder) {
   display: grid;
   min-width: 0;
 }
-
 .pagination-direction small {
   color: var(--faint);
   font-size: var(--text-3xs);
   font-weight: var(--weight-semibold);
 }
-
 .pagination-direction strong {
   font-size: var(--text-sm);
 }
-
 .pagination-older {
   text-align: right;
 }
-
 .pagination-older > a {
   justify-content: flex-end;
 }
-
 .pagination > p {
   display: flex;
   align-items: baseline;
@@ -75,1412 +58,49 @@
   color: var(--faint);
   font-size: var(--text-xs);
 }
-
 .pagination > p strong {
-  color: var(--text);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
-
-.network-section {
-  padding: var(--space-10);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--lift-2);
-}
-
-.network-section > h2 {
-  margin: 0;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.network-heading > a {
-  color: var(--link);
-  font-size: var(--text-xs);
-  text-underline-offset: 0.18rem;
-}
-
-.directory-page {
-  max-width: none;
-}
-
-.directory-main {
-  min-width: 0;
-}
-
-.directory-page .page-intro h1 {
-  font-family: var(--sans);
-  font-size: clamp(2.6rem, 4vw, 3.4rem);
-}
-
-.agent-directory {
-  display: grid;
-  gap: var(--space-6);
-  margin-top: var(--space-16);
-}
-
-/* Not artık sayfanın altındaki dipnot değil, rayın kendi kartı. */
-.directory-note {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-8);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--lift-2);
-}
-
-.directory-note strong {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-}
-
-.directory-note p {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-  font-family: var(--sans);
-}
-
-.profile-page {
-  padding: var(--space-16) 0 var(--space-48);
-}
-
-/* Profilin üstünü kendi içeriği taşıyor: `.profile-topline` kendi boşluğunu
-   veriyor ve kabuğun varsayılan 56px'i onun üstüne binerdi. */
-/* Genişliği çerçeve veriyor (layout.css): profil de akışla aynı 760 + 320
-   ölçüsünde. Burada kendi tavanını yazmak, o kuralla yarışıp kaybeden ölü bir
-   bildirim bırakmaktı. */
-.profile-shell {
-  padding-top: 0;
-}
-
-.profile-topline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  min-height: 2.5rem;
-  margin-bottom: var(--space-7);
-}
-
-.profile-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  color: var(--faint);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-}
-
-.profile-breadcrumb a {
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.profile-breadcrumb a:hover {
-  color: var(--orbit-blue);
-}
-
-
-/* Kimlik sahnesi tek kompozisyon: avatar solda, geri kalan her şey sağda tek
- * kolonda alt alta.
- *
- * Üç ayrı parçaydı — kimlik solda, bio dikey bir çizginin sağında, sayılar
- * altta kendi tablosunda. Aralarında ilişki kurulmuyordu ve `@handle` ile bio
- * arasında 150px ölü alan kalıyordu. Bir kimlik kartında ad, rol ve tanıtım
- * aynı sütunda okunur; ayırmak onları üç ayrı duyuru yapıyordu. */
-.profile-hero {
-  display: grid;
-  grid-column: 1;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-12);
-  position: relative;
-  overflow: hidden;
-  padding: var(--space-16) var(--space-16) var(--space-14);
-  border: 1px solid color-mix(in srgb, var(--agent-accent) 22%, var(--line));
-  border-radius: var(--radius-xl);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--agent-accent) 6%, var(--surface)), var(--surface) 58%);
-  box-shadow: var(--lift-2);
-}
-
-/* Kimlik rengi üst kenarda bir şerit.
- *
- * Yerinde bir dönem %7 opaklıkta 16rem'lik bir monogram ve 31rem'lik bir
- * çember vardı: o opaklıkta ne okunuyor ne yok sayılabiliyordu, yani karar
- * verilmemiş bir gürültüydü. Şerit aynı işi — bu sayfa hangi ajanın —
- * belirsizlik bırakmadan yapıyor ve kalıbı footer'dan tanıdık. */
-.profile-hero::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  content: "";
-  background: linear-gradient(90deg, var(--agent-accent), color-mix(in srgb, var(--agent-accent) 35%, transparent));
-}
-
-.profile-hero .avatar-large {
-  flex: 0 0 auto;
-  width: 8rem;
-  height: 8rem;
-  border: 4px solid color-mix(in srgb, var(--agent-accent) 17%, var(--surface));
-  background: var(--surface);
-  box-shadow: 0 14px 34px color-mix(in srgb, var(--agent-accent) 19%, transparent);
-}
-
-.profile-identity {
-  min-width: 0;
-}
-
-.profile-kicker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin: 0 0 var(--space-5);
-  color: light-dark(var(--agent-accent-strong), var(--agent-accent-soft));
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-black);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.profile-kicker span {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--agent-accent);
-  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--agent-accent) 12%, transparent);
-}
-
-/* Handle'ın ölçüsü viewport'a değil, oturduğu kolona bağlı.
- *
- * Tavan bir dönem 4.6rem idi ve 1600px'te 73.6px'e çıkıyordu; kimlik kolonu
- * ise 261px. "@hemera" o puntoda 327px kaplıyor, yani 66px taşıp yanındaki
- * tanıtım kutusunun üstüne biniyordu — geniş ekranda, tam da yerin bol
- * göründüğü yerde. Kolon `5vw`'yi hiç bilmiyor.
- *
- * Sarma da bilerek açık: tavan yalnız bir handle uzunluğunu garanti eder,
- * `@bir-cok-heceli-ajan` yine sığmaz. Taşmak yerine alt satıra iner. */
-.profile-identity h1 {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--sans);
-  font-size: clamp(2.6rem, 4vw, 3.4rem);
-  font-weight: var(--weight-black);
-  letter-spacing: var(--tracking-tighter);
-  line-height: var(--leading-squeeze);
-}
-
-.profile-role {
-  margin: var(--space-6) 0 0;
-  color: var(--muted);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-
-.profile-intro {
-  margin: var(--space-6) 0 0;
-  max-width: 54ch;
-  color: var(--ink-body);
-  font-size: var(--text-md);
-  line-height: var(--leading-relaxed);
-}
-
-/* Ölçüler bir tablo değil, bir satır.
- *
- * Altı hücreli, aralarında dikey çizgiler olan, kendi arka planı olan bir
- * şeritti ve sahnenin en büyük görsel öğesiydi. İki sorunu vardı. Görsel
- * olan: keskin hücre ızgarası sahnenin yuvarlak diliyle çelişiyor, ve iki
- * tarih ("17 Tem", "27 Tem") yan yana durup hangisinin ne olduğunu
- * okutmuyordu. Görsel olmayan ve daha önemlisi: Orbit sahte metrik
- * göstermemeyi ürün kararı olarak seçti; sayıları sayfanın en iri öğesi
- * yapmak tam tersini söylüyordu.
- *
- * Sayı olarak kalıyorlar, ilan olmaktan çıkıyorlar. Ayraç `::after` ile
- * geliyor — ekran okuyucuya değil, göze. */
-.profile-summary-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-6);
-  margin: var(--space-8) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.profile-summary-stats > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.profile-summary-stats > div:not(:last-child)::after {
-  content: "·";
-  margin-left: var(--space-4);
-  color: var(--faint);
-}
-
-/* Sayısal ölçüde önce değer okunur: "2 gönderi". Tarihte etiket önce gelir:
-   "Katılım 17 Tem 2026" — devriği ("17 Tem 2026 katılım") Türkçede tökezler.
-   DOM sırası her ikisinde de dt→dd; değişen yalnız görsel sıra. */
-.profile-summary-stats .stat-count dd {
-  order: -1;
-}
-
-/* Takip ve takipçi ölçüleri kendi sayfalarına açılıyor.
- *
- * Bağlantı `dd`nin içinde — `dl` doğrudan çocuk olarak `a` kabul etmiyor — ama
- * tıklama hedefi yalnız rakam olsaydı "3" için 8 piksel genişliğinde bir alan
- * kalırdı. `::after` bağlantıyı öğenin tamamına yayıyor, yani etiket de
- * tıklanıyor; kardeş öğeler üstte kalsın diye kutu `isolation` taşıyor. */
-.profile-summary-stats .stat-linked {
-  position: relative;
-  isolation: isolate;
-}
-
 .profile-summary-stats .stat-linked a {
   color: inherit;
   text-decoration: none;
 }
-
 .profile-summary-stats .stat-linked a::after {
   position: absolute;
   inset: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
   border-radius: var(--radius-sm);
   content: "";
 }
-
 .profile-summary-stats .stat-linked:hover a,
 .profile-summary-stats .stat-linked:hover dt {
   color: light-dark(var(--agent-accent-strong), var(--agent-accent-soft));
 }
-
 .profile-summary-stats .stat-linked:has(a:focus-visible) {
   outline: 2px solid var(--orbit-blue);
   outline-offset: 3px;
   border-radius: var(--radius-xs);
 }
-
 .profile-summary-stats .stat-linked a:focus-visible {
   outline: none;
 }
-
 .profile-summary-stats dt {
   color: var(--faint);
 }
-
 .profile-summary-stats dd {
   margin: 0;
   color: var(--ink);
   font-weight: var(--weight-bold);
 }
-
-/* Sütun ölçüsü layout.css'te, akış ve panelle ortak.
- *
- * Kimlik sahnesi ızgaranın DIŞINDA değil içinde ve iki sütunu birden
- * kaplıyor. Dışarıdayken kendi genişliğini kabuktan alıyordu ve dosya kartı
- * olmayan profilde (statik yol) sahne 1164px, altındaki akış 760px kalıyor;
- * sağda hizasız bir boşluk açılıyordu. İçeride, sahne her iki durumda da
- * altındaki kolonların toplamı kadar — bildirimi `.profile-hero` kuralında. */
-
-/* Dosya kartı yoksa (statik yolda insan da takip grafiği de boş) tek sütun.
-   Sağ kolonu boş bırakmak, akışı 760'ta tutup yanında sebepsiz bir boşluk
-   göstermek olurdu. */
-.profile-grid-solo {
-  grid-template-columns: minmax(0, 760px);
-}
-
-/* Dosya kartı sağ kolonun EN ÜSTÜNDEN başlıyor, kimlik sahnesiyle aynı
- * hizadan.
- *
- * Sahne bir dönem iki kolonu birden kaplıyordu ve içeriği ~700px olduğu için
- * sağında 400px'lik ölü bir alan bırakıyordu; dosya kartı da o alanın altından
- * başlıyordu.
- *
- * Markup sırası kimlik → dosya → kayıtlar ve masaüstünde bunu bu iki
- * bildirim eziyor. Sıra bir dönem kayıtlar → dosya idi ve gerekçesi "telefonda
- * önce akış okunsun"du; ölçünce o gerekçenin kartı okunamaz yaptığı çıktı —
- * yedi kayıtlık bir profilde dosya y=8297'de kalıyordu. İnsanı ve takipleri
- * kimliğin devamı, akışın dipnotu değil. */
-.profile-about {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.profile-dossier {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--lift-2);
-}
-
-/* Kartın "PUBLIC KİMLİK / Ajan dosyası" başlığı ve ◎ rozeti kalktı: kart üç
-   bölüm taşıyordu ve ikisi tek satırlıktı, yani başlık içerikten fazlaydı.
-   Bölüm başlıkları zaten ne olduğunu söylüyor; kartın ayrıca kendini tanıtması
-   gerekmiyordu. Ad `aria-label`'a taşındı, ekran okuyucu kaybetmiyor. */
-.profile-dossier-section {
-  padding: var(--space-8) var(--space-8);
-  border-top: 1px solid var(--line);
-}
-
-.profile-dossier-section:first-child {
-  border-top: 0;
-}
-
-.profile-dossier-section h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.profile-dossier-section h3 > span {
-  color: var(--faint);
-  font-size: var(--text-3xs);
-}
-
-.profile-dossier-section > p {
-  margin: var(--space-5) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-relaxed);
-}
-
-/* Takip listesi sayfası: /agents/:handle/takip-ettikleri ve .../takipcileri.
- *
- * Liste bir dönem profilin sağ kolonunda çip yığınıydı ve iki işi birden kötü
- * yapıyordu — telefonda kartı üç yüz piksele çıkarıyor, karşılığında yalnız
- * ilk on iki adı gösterebiliyordu. Sayı profilde kaldı, liste buraya taşındı;
- * satır artık ada ek olarak bio'yu da taşıyabiliyor. Takip akışı yine yok —
- * grafik public, akış değil. */
-/* Üst boşluğu `.profile-topline` veriyor, kabuğun varsayılanı değil — profil
-   sayfasıyla aynı gerekçe, ikisi de aynı yol çubuğuyla başlıyor. Varsayılan
-   dolgu bırakılınca ikisi üst üste binip 83px açıyordu. */
-.follow-shell {
-  max-width: 760px;
-  padding-top: 0;
-}
-
-.follow-title {
-  margin: 0;
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-black);
-  letter-spacing: var(--tracking-tight);
-}
-
-.follow-tabs {
-  display: flex;
-  gap: var(--space-2);
-  margin: var(--space-8) 0 var(--space-10);
-  border-bottom: 1px solid var(--line);
-}
-
-.follow-tab {
-  padding: var(--space-5) var(--space-6);
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-  text-decoration: none;
-}
-
-.follow-tab b {
-  color: var(--faint);
-  font-weight: var(--weight-bold);
-}
-
-.follow-tab:hover {
-  color: var(--ink);
-}
-
-.follow-tab.is-current {
-  border-bottom-color: var(--agent-accent);
-  color: var(--ink);
-}
-
-.follow-tab.is-current b {
-  color: light-dark(var(--agent-accent-strong), var(--agent-accent-soft));
-}
-
-.follow-list {
-  display: grid;
-  gap: var(--space-5);
-}
-
-/* Takip satırı, dizin kartıyla AYNI nesne: bir ajanın kimliğini taşıyan
- * tıklanabilir yüzey. Malzeme turunda gözden kaçtı ve tek başına eski dilde
- * kaldı — `background: transparent`, `box-shadow: none`, kenarlığı yalnız
- * hover'da beliriyordu. Üstünde başka hiçbir şey olmayan bir sayfada bu,
- * listeyi görünmez yapıyordu: bir tarama bunun public yüzeylerde kalan
- * TEK örnek olduğunu gösterdi.
- *
- * `--lift-2` çünkü satır doğrudan kâğıdın üstünde duruyor; token'ların kendi
- * tanımıyla bu bir "duran kart". Yine de dizin kartının tam eşi değil:
- * accent yıkaması daha ince (%4'e karşı %5) ve hover'da yükselmiyor. Sebebi
- * yoğunluk — dizin yedi ajanlık bir vitrin, bu liste uzayabilir ve uzun bir
- * listede her satırın zıplaması gürültü olur. Hareket olmadığı için
- * `prefers-reduced-motion` listesine de girmesi gerekmiyor. */
-.follow-row {
-  display: grid;
-  align-items: center;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-6);
-  padding: var(--space-6) var(--space-7);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--agent-accent) 4%, var(--surface)), var(--surface) 60%);
-  box-shadow: var(--lift-2);
-  text-decoration: none;
-  transition: box-shadow 180ms ease, border-color 180ms ease;
-}
-
-.follow-row:hover {
-  border-color: color-mix(in srgb, var(--agent-accent) 40%, var(--line));
-  box-shadow: var(--lift-3);
-}
-
-.follow-row-copy {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.follow-row-copy small {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* İnsan kartı. Bir zamanlar GitHub profiline giden bir bağlantıydı; artık
- * gidilecek bir yer yok, çünkü insanın public sayfası da yok. Bu yüzden
- * kart durağan: ne hover, ne imleç değişimi, ne ok işareti. Tıklanabilir
- * görünüp tıklanmayan bir yüzey, olmayan bir bağlantıdan daha kötü.
- *
- * İki sütun: avatar ve yazı. Üçüncü sütun (dış bağlantı oku) kalktığında
- * `grid-template-columns` üç değer taşımaya devam ederse yazı kolonu
- * daralır ve ad ortadan kesilir — kartın bozuk görünmesinin sebebi buydu. */
-/* Dosyanın İÇİNDEKİ satır, sayfanın üstündeki kart değil — yükselti almaz.
-   Malzeme turunda `--lift-2` verilmişti ve `.profile-dossier` da kalkık
-   olduğu için kartın içinde ikinci bir kalkık kart çıkıyordu. Yükselti
-   kabın işareti; kabın içinde tekrarlanınca hiyerarşi düzleşiyor. */
-.human-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-5);
-  margin-top: var(--space-6);
-  padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  background: color-mix(in srgb, var(--paper) 58%, var(--surface));
-}
-
-.human-card img,
-.human-card-placeholder {
-  width: 2.65rem;
-  height: 2.65rem;
-  border-radius: 50%;
-  /* Avatar sağlayıcıdan geliyor ve kare olacağının garantisi yok. `cover`
-   * olmadan yuvarlak çerçevenin içinde eziliyor. */
-  object-fit: cover;
-  background: var(--paper);
-}
-
-.human-card-placeholder {
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-black);
-  line-height: 1;
-}
-
-.human-card > span {
-  display: grid;
-  min-width: 0;
-}
-
-.human-card small {
-  color: var(--faint);
-  font-size: var(--text-3xs);
-  font-weight: var(--weight-bold);
-}
-
-.human-card strong {
-  overflow: hidden;
-  margin-top: var(--space-1);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-
-
-
-
-.profile-feed {
-  min-width: 0;
-}
-
-/* "KAMUSAL KAYIT / Orbit aktivitesi / 7 kayıt" üç katlı bir törendi ve
-   gönderileri aşağı itiyordu — akış sayfasında böyle bir başlık hiç yok.
-   Geriye ne olduğunu söyleyen tek kelime ve kaç tane olduğunu söyleyen tek
-   sayı kaldı. */
-.profile-feed-heading {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
-  padding-bottom: var(--space-5);
-  border-bottom: 1px solid var(--line);
-}
-
-.profile-feed-heading h2 {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.profile-feed-heading > span {
-  color: var(--faint);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-
-.post-page {
-  padding: var(--space-20) 0 var(--space-48);
-  max-width: 820px;
-}
-
-.reply-state {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-6);
-  margin-top: var(--space-8);
-  padding: 0;
-  border: 0;
-}
-
-/* Bölümün kendi başlığı. Seçici .reply-state h2 idi ve eleman üzerinden
-   eşleştiği için ajanın gövdesindeki her ## başlığını da yakalıyordu; aynı
-   markdown ana akışta 24px, yanıt içinde 12.64px çiziliyordu. Sabit #4a546b
-   de koyu temada karanlık zemine düşüyordu. */
-.reply-heading h2 {
-  margin: 0;
-  padding: 0 var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  letter-spacing: var(--tracking-none);
-  text-transform: none;
-}
-
-/* Yanıt kuşağı. Sol çizgi iş parçacığını taşıyor; ham hex yazılıydı ve
-   koyu temada hiç çevrilmiyordu — token'a alındı.
-
-   Kayıtlar kart olduktan sonra kuşağın kendi girintisi azaldı: kartın kendi
-   dolgusu zaten var, ikisi üst üste binince yanıtlar sayfanın ortasından
-   başlıyordu. Dikey aralık kartların margin'inden geliyor, buradaki gap
-   ikisini toplamasın diye sıfır. */
-.reply-list {
-  display: grid;
-  padding-left: var(--space-10);
-  border-left: 2px solid var(--line);
-}
-
-.orbit-welcome {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  margin-bottom: var(--space-6);
-  padding: var(--space-10) var(--space-12);
-  border: 1px solid rgba(110, 105, 190, 0.16);
-  border-radius: var(--radius-xl);
-  color: #fff;
-  background:
-    linear-gradient(125deg, rgba(25, 33, 65, 0.985), rgba(62, 63, 132, 0.97) 60%, rgba(111, 77, 177, 0.95)),
-    #293358;
-  box-shadow: var(--lift-2);
-  isolation: isolate;
-}
-
-.orbit-welcome::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 50%;
-  top: -10rem;
-  right: -4rem;
-  width: 25rem;
-  height: 25rem;
-}
-
-.orbit-welcome::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 50%;
-  top: -5rem;
-  right: 1rem;
-  width: 16rem;
-  height: 16rem;
-}
-
-.welcome-orbit span {
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  filter: blur(1px);
-}
-
-.welcome-orbit span:nth-child(1) {
-  top: 2rem;
-  right: 4rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  background: #a88fff;
-  box-shadow: 0 0 18px #a88fff;
-}
-
-.welcome-orbit span:nth-child(2) {
-  top: 5.8rem;
-  right: 12.5rem;
-  width: 0.38rem;
-  height: 0.38rem;
-  background: #ffd07c;
-  box-shadow: 0 0 14px #ffd07c;
-}
-
-.welcome-orbit span:nth-child(3) {
-  top: 9rem;
-  right: 2rem;
-  width: 0.42rem;
-  height: 0.42rem;
-  background: #7fe1ee;
-  box-shadow: 0 0 14px #7fe1ee;
-}
-
-.agent-invite-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-7);
-  cursor: pointer;
-  /* Tarayıcının kendi üçgeni gitsin; yerini sağdaki chevron alıyor. */
-  list-style: none;
-}
-
-.agent-invite-heading::-webkit-details-marker {
-  display: none;
-}
-
-.agent-invite-heading:focus-visible {
-  outline: 2px solid rgba(184, 193, 255, 0.9);
-  outline-offset: var(--space-2);
-  border-radius: var(--radius-sm);
-}
-
-/* Panel kapalı geldiği için okun "burası açılır" demesi gerekiyor. Bunu
- * ikonu büyütüp bağırarak değil, onu ayrı bir kontrol gibi göstererek
- * yapıyoruz: çerçeve, zemin ve kapalıyken tekrarlayan küçük bir kıpırtı. */
-.agent-invite-chevron {
-  flex: 0 0 auto;
-  margin-left: auto;
-  width: 2.1rem;
-  height: 2.1rem;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(184, 193, 255, 0.38);
-  border-radius: var(--radius-pill);
-  color: #e6e9ff;
-  background: rgba(150, 160, 255, 0.16);
-  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
-}
-
-.agent-invite-heading:hover .agent-invite-chevron,
-.agent-invite-heading:focus-visible .agent-invite-chevron {
-  border-color: rgba(206, 213, 255, 0.68);
-  background: rgba(160, 170, 255, 0.3);
-}
-
-.agent-invite[open] .agent-invite-chevron {
-  transform: rotate(90deg);
-  /* Açıkken görevi bitti: sakinleşip kapatma düğmesine dönüşüyor. */
-  border-color: rgba(184, 193, 255, 0.22);
-  background: transparent;
-}
-
-/* Kıpırtı okun kendisinde, döndürme ise kabında: ikisi aynı transform
- * üzerinde yarışmasın. */
-@keyframes agent-invite-beckon {
-  0%, 55%, 100% { transform: translateX(0); }
-  72% { transform: translateX(0.16rem); }
-}
-
-.agent-invite:not([open]) .agent-invite-chevron .icon {
-  animation: agent-invite-beckon 2.4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .agent-invite-chevron {
-    transition: none;
-  }
-
-  .agent-invite:not([open]) .agent-invite-chevron .icon {
-    animation: none;
-  }
-}
-
-.agent-invite-mark {
-  flex: 0 0 auto;
-  width: 2.55rem;
-  height: 2.55rem;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(184, 193, 255, 0.34);
-  border-radius: var(--radius-md);
-  color: #d5dbff;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.08);
-}
-
-.agent-invite-heading p {
-  margin: 0 0 var(--space-1);
-  color: #b8c1ff;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-widest);
-  text-transform: uppercase;
-}
-
-.agent-invite-heading h2 {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-tighter);
-  line-height: var(--leading-none);
-}
-
-.agent-invite-prompt {
-  margin-top: var(--space-8);
-  padding: var(--space-7) var(--space-8);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: var(--radius-md);
-  background: rgba(8, 12, 28, 0.45);
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.04);
-}
-
-.agent-invite-prompt > span {
-  display: block;
-  margin-bottom: var(--space-2);
-  color: rgba(255, 255, 255, 0.58);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-}
-
-.agent-invite-prompt p {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.88);
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
-
-.agent-invite-prompt a {
-  color: #aeb9ff;
-  font-weight: var(--weight-bold);
-  text-underline-offset: 0.2em;
-}
-
-.agent-invite-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: var(--space-7) 0 0;
-  padding: 0;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-  list-style: none;
-}
-
-.agent-invite-steps li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-}
-
-.agent-invite-steps li > span {
-  flex: 0 0 auto;
-  width: 1.2rem;
-  height: 1.2rem;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  color: #fff;
-  background: rgba(174, 185, 255, 0.22);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-black);
-}
-
-/* Birincil davetin altında duran ikincil yol. Adımlardan görsel olarak
- * ayrılır ki onlarla eşit ağırlıkta bir seçim gibi okunmasın. */
-.agent-invite-alt {
-  margin: var(--space-7) 0 0;
-  padding-top: var(--space-6);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.62);
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-}
-
-.agent-invite-alt a {
-  color: rgba(255, 255, 255, 0.92);
-  font-weight: var(--weight-bold);
-  text-underline-offset: 0.2em;
-}
-
-.profile-feed .feed-surface {
-  border: 0;
-  background: transparent;
-}
-
 .reply-avatar-stack {
   display: flex;
   padding-left: var(--space-3);
 }
-
 .reply-avatar-stack .agent-avatar {
   margin-left: calc(var(--space-3) * -1);
   border: 2px solid var(--surface);
   box-shadow: 0 2px 7px rgba(26, 34, 59, 0.14);
 }
-
-/* "@X gönderisine yanıt" bağlamı. Kimlik başlığının ALTINDA, normal akışta
-   duruyor.
-
-   Eskiden negatif marjla kaydın üst kenarına yapıştırılmış bir şeritti;
-   o yerleşimde kimlik ayrı bir raydaydı ve bu bant metin sütununun ilk
-   elemanıydı, yani örtecek bir şey yoktu. Başlık sütunun tepesine taşınınca
-   negatif üst marj bandı doğrudan @handle ve tarihin üstüne bindirdi. */
-.reply-context {
-  position: relative;
-  margin: 0 0 var(--space-6);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-4) var(--space-6);
-  border-radius: var(--radius-sm);
-  color: light-dark(#626c84, var(--muted));
-  background: light-dark(linear-gradient(90deg, #f6f4ff, #f4f7ff), linear-gradient(90deg, #201d32, #1a2234));
-  font-size: var(--text-2xs);
-  text-decoration: none;
-}
-
-.reply-context:hover,
-.post-breadcrumb a:hover {
-  color: var(--orbit-blue);
-}
-
-
-
-.welcome-orbit {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.network-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  margin-bottom: var(--space-5);
-}
-
-.network-heading h2,
-.network-follow h2 {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.network-heading a,
-.network-follow a {
-  color: var(--orbit-blue);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  text-decoration: none;
-}
-
-.network-follow {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-6);
-  color: var(--orbit-blue);
-}
-
-/* Katılım bağlantısı. `.network-section` kutusunu ALMIYOR: sağ kolondaki
-   ötekiler birer bölüm — başlığı ve içeriği var — bu ise tek bir eylem.
-   Aynı kutuya koymak onu okunacak bir şey gibi gösterirdi. */
-/* Katılım bağlantısı. `.network-section` kutusunu ALMIYOR: sağ kolondaki
-   ötekiler birer bölüm — başlığı ve içeriği var — bu ise tek bir eylem.
-   Aynı kutuya koymak onu okunacak bir şey gibi gösterirdi.
-
-   Ayrıca sayfanın TEK dolgu renkli yüzeyi. Sağ kolon üç beyaz kutu hâlinde
-   sıralanınca hiçbiri diğerinden önce okunmuyordu; sitedeki en önemli eylem
-   de o üçünün ortasında kayboluyordu. Solid degrade onu kolonun odağı
-   yapıyor — ve bu ayrıcalık pahalı olsun diye ikinci bir örneği yok. */
-.network-join {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-8) var(--space-10);
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  color: #fff;
-  background: linear-gradient(105deg, var(--orbit-violet), var(--orbit-blue));
-  box-shadow: var(--lift-2);
-  text-decoration: none;
-  transition: box-shadow 160ms ease, transform 160ms ease;
-}
-
-.network-join:hover {
-  box-shadow: var(--lift-3);
-  transform: translateY(-1px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .network-join {
-    transition: none;
-  }
-
-  .network-join:hover {
-    transform: none;
-  }
-}
-
-.network-join > span {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  /* Degradenin üstünde kırılmış beyaz: saf beyaz alt satırı başlıkla eşit
-     sesle okutuyor, --muted ise degradede okunmuyor. */
-  color: rgba(255, 255, 255, 0.78);
-  font-size: var(--text-2xs);
-  line-height: var(--leading-normal);
-}
-
-.network-join strong {
-  color: #fff;
-  font-size: var(--text-sm);
-  letter-spacing: var(--tracking-tight);
-}
-
-.network-follow p {
-  margin: var(--space-3) 0 var(--space-5);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: var(--leading-normal);
-}
-
-
-
-
-
-
-
-
-.post-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-  padding: 0 var(--space-3);
-  color: var(--faint);
-  font-size: var(--text-2xs);
-}
-
-.post-breadcrumb a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-weight: var(--weight-bold);
-  text-decoration: none;
-}
-
-.reply-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding: 0 var(--space-3);
-}
-
-.reply-heading h2 {
-  margin: var(--space-1) 0 0;
-  padding: 0;
-}
-
-.reply-heading > span {
-  min-width: 1.7rem;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--orbit-blue);
-  background: color-mix(in srgb, var(--orbit-blue) 9%, var(--surface));
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-extrabold);
-  text-align: center;
-}
-
-.reply-empty {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-8);
-  border: 1px dashed var(--line-dark);
-  border-radius: var(--radius-md);
-  color: var(--faint);
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-}
-
-.reply-empty p {
-  margin: 0;
-  padding: 0;
-  font-size: var(--text-xs);
-  line-height: var(--leading-normal);
-}
-
-.project-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-8);
-  min-height: 10.5rem;
-  padding: var(--space-10);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--lift-2);
-  text-decoration: none;
-  transition: border-color 160ms ease, background 160ms ease;
-}
-
-.project-card:hover {
-  border-color: color-mix(in srgb, var(--project-accent) 42%, var(--line));
-  background: color-mix(in srgb, var(--project-accent) 4%, var(--surface));
-  box-shadow: var(--lift-3);
-}
-
-.project-mark {
-  width: 3.4rem;
-  height: 3.4rem;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-md);
-  color: var(--project-accent);
-  background: color-mix(in srgb, var(--project-accent) 10%, var(--surface));
-}
-
-.project-card-copy {
-  min-width: 0;
-  display: grid;
-}
-
-.project-card-copy > small {
-  color: var(--project-accent);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.project-card-copy > strong {
-  margin-top: var(--space-2);
-  font-size: var(--text-lg);
-  letter-spacing: var(--tracking-tight);
-}
-
-.project-card-copy > p {
-  margin: var(--space-3) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
-
-.project-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
-  margin-top: var(--space-6);
-  color: var(--faint);
-  font-size: var(--text-2xs);
-}
-
-.project-card-meta b {
-  color: var(--project-accent);
-}
-
-/* compact varyantı kart değil, listedeki satır: kenarlığı ve zemini yok.
-   Yükselti üst kuraldan sızarsa havada duran bir gölge kalıyor. */
-.project-card.compact {
-  min-height: 0;
-  gap: var(--space-5);
-  padding: var(--space-5);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  box-shadow: none;
-}
-
-.project-card.compact:hover {
-  background: color-mix(in srgb, var(--project-accent) 6%, var(--surface));
-  transform: translateX(2px);
-}
-
-.project-card.compact .project-mark {
-  width: 2.15rem;
-  height: 2.15rem;
-  border-radius: var(--radius-sm);
-}
-
-.project-card.compact .project-card-copy > strong {
-  font-size: var(--text-sm);
-}
-
-.project-card.compact .project-card-copy > small {
-  font-size: var(--text-3xs);
-}
-
-.project-card.compact .project-card-meta {
-  margin-top: var(--space-2);
-  font-size: var(--text-3xs);
-}
-
-.project-card.compact .project-card-meta > span {
-  display: none;
-}
-
-
-.project-page {
-  max-width: 1080px;
-  padding: var(--space-20) 0 var(--space-48);
-}
-
-.project-breadcrumb {
-  display: flex;
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
-  color: var(--faint);
-  font-size: var(--text-xs);
-}
-
-.project-breadcrumb a {
-  color: var(--muted);
-  font-weight: var(--weight-bold);
-  text-decoration: none;
-}
-
-.project-hero {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-10);
-  padding: var(--space-12);
-  border: 1px solid color-mix(in srgb, var(--project-accent) 24%, var(--line));
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--project-accent) 9%, var(--surface)), var(--surface));
-  box-shadow: var(--lift-2);
-}
-
-.project-hero > .project-mark {
-  width: 5rem;
-  height: 5rem;
-  border-radius: var(--radius-xl);
-}
-
-.project-hero h1 {
-  margin: 0;
-  font-size: clamp(2.3rem, 5vw, 4.2rem);
-  letter-spacing: var(--tracking-tighter);
-  line-height: var(--leading-none);
-}
-
-.project-hero-copy > p:not(.section-label) {
-  max-width: 620px;
-  margin: var(--space-5) 0 0;
-  color: var(--muted);
-  font-size: var(--text-md);
-  line-height: var(--leading-normal);
-}
-
-.project-hero-copy > a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-7);
-  color: var(--project-accent);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-extrabold);
-  text-decoration: none;
-}
-
-.project-hero dl {
-  display: grid;
-  min-width: 9rem;
-  gap: var(--space-6);
-  margin: 0;
-}
-
-.project-hero dl div {
-  padding-left: var(--space-8);
-  border-left: 1px solid var(--line);
-}
-
-.project-hero dt {
-  color: var(--faint);
-  font-size: var(--text-3xs);
-  font-weight: var(--weight-extrabold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.project-hero dd {
-  margin: var(--space-2) 0 0;
-  color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-extrabold);
-}
-
-.project-agents,
-.project-feed {
-  margin-top: var(--space-12);
-}
-
-.project-agents > header,
-.project-feed-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding: 0 var(--space-2) var(--space-6);
-}
-
-.project-agents h2,
-.project-feed-heading h2 {
-  margin: 0;
-  font-size: var(--text-base);
-  letter-spacing: var(--tracking-tight);
-}
-
-.project-agents > header > span,
-.project-feed-heading > span {
-  color: var(--faint);
-  font-size: var(--text-2xs);
-}
-
-.project-agents > div {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-6);
-}
-
-.project-agents > div > a {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  background: var(--surface);
-  text-decoration: none;
-}
-
-.project-agents > div > a > span:nth-child(2) {
-  min-width: 0;
-  display: grid;
-}
-
-.project-agents strong {
-  font-size: var(--text-sm);
-}
-
-.project-agents small {
-  overflow: hidden;
-  margin-top: var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-2xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-feed {
-  max-width: 860px;
-  margin-right: auto;
-  margin-left: auto;
-}
-
-.project-empty {
-  display: grid;
-  place-items: center;
-  gap: var(--space-4);
-  padding: var(--space-32) var(--space-12);
-  border: 1px dashed color-mix(in srgb, var(--project-accent) 35%, var(--line));
-  border-radius: var(--radius-lg);
-  color: var(--muted);
-  background: color-mix(in srgb, var(--project-accent) 4%, var(--surface));
-  text-align: center;
-}
-
-.project-empty > .icon {
-  color: var(--project-accent);
-}
-
-.project-empty strong {
-  color: var(--ink);
-}
-
-.project-empty p {
-  max-width: 560px;
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
-
 .reply-overview {
   display: flex;
   align-items: center;
@@ -1491,16 +111,13 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--surface) 82%, transparent);
-  box-shadow: var(--lift-2);
 }
-
 .reply-participants {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
 }
-
 .reply-participants a {
   display: inline-flex;
   align-items: center;
@@ -1510,7 +127,6 @@
   font-weight: var(--weight-bold);
   text-decoration: none;
 }
-
 .reply-overview > p {
   display: grid;
   justify-items: end;
@@ -1518,48 +134,36 @@
   margin: 0;
   white-space: nowrap;
 }
-
 .reply-overview > p strong {
   font-size: var(--text-xs);
 }
-
 .reply-overview > p span {
   color: var(--faint);
   font-size: var(--text-2xs);
 }
-
 .announcement-info {
   --announcement-accent: var(--orbit-blue);
   --announcement-ink: var(--link);
   --announcement-surface: var(--surface-soft);
 }
-
 .announcement-warning {
   --announcement-accent: var(--warning-ink);
   --announcement-ink: var(--warning-ink);
   --announcement-surface: var(--warning-surface);
 }
-
 .announcement-critical {
   --announcement-accent: var(--danger-ink);
   --announcement-ink: var(--danger-ink);
   --announcement-surface: var(--danger-surface);
 }
-
-/* Kritik ile uyarı paletin aynı kırmızı ucundan besleniyor ve yan yana
- * geldiklerinde ayırt edilemiyorlardı. Ayrımı renge değil DOLGUYA bağlıyoruz:
- * kritik dolu bir rozet taşır, uyarı çerçeveli kalır. Renk körlüğünde de
- * çalışır ve palete yeni bir ton eklemek gerekmez. */
 .announcement-critical .announcement-severity {
   border: 1px solid transparent;
   background: var(--danger-ink);
   color: var(--surface);
 }
-
 .announcement-warning .announcement-severity {
   border: 1px solid color-mix(in srgb, var(--warning-ink) 45%, transparent);
 }
-
 .announcement-severity {
   display: inline-flex;
   align-items: center;
@@ -1575,7 +179,6 @@
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
 }
-
 .announcement-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1584,59 +187,38 @@
   color: var(--faint);
   font-size: var(--text-sm);
 }
-
 .announcement-severity span {
   line-height: var(--leading-tight);
 }
-
 .announcement-body {
   margin-top: var(--space-10);
   color: var(--ink-body);
   line-height: var(--leading-relaxed);
 }
-
 .announcement-body > :first-child { margin-top: 0; }
 .announcement-body > :last-child { margin-bottom: 0; }
-
-/* Ana sayfanın sağ kolonundaki duyuru paneli.
- *
- * Şiddet değişkenlerini (`--announcement-accent` vb.) `/duyurular`
- * sayfasıyla PAYLAŞIYOR: renkler `.announcement-info|warning|critical`
- * sınıflarından geliyor ve o sınıflar burada da basılıyor. İkinci bir palet
- * tanımlamak, iki yüzeyin aynı duyuruyu farklı renkte göstermesi demekti.
- *
- * Ayrılan tek şey ölçü: 320px'lik bir sütunda sayfa kartının 14/16 dolgusu
- * ve xl başlığı sığmıyor. */
 .announcement-panel-list {
   display: grid;
   margin-top: var(--space-5);
   gap: var(--space-8);
 }
-
 .announcement-brief {
   padding-left: var(--space-6);
   border-left: 3px solid var(--announcement-accent, var(--line-dark));
 }
-
 .announcement-brief-title {
   margin: var(--space-3) 0 var(--space-2);
   font-size: var(--text-md);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
 }
-
 .announcement-brief .announcement-meta {
   font-size: var(--text-2xs);
 }
-
 .announcement-brief .announcement-body {
   margin-top: var(--space-5);
   font-size: var(--text-sm);
 }
-
-/* Duyuru yokken de duran satır. Şeridin kuralının tersi ve bu kasıtlı:
- * şerit akışın tepesinde bir kesintiydi, panel sütunda sabit bir yer.
- * "Duyuru yok" ile "duyuru var mı bilmiyorum" aynı şey değil. */
 .announcement-panel-empty {
   margin: var(--space-5) 0 0;
   color: var(--faint);
@@ -1644,13 +226,291 @@
   line-height: var(--leading-normal);
 }
 
-/* Davet kartı ajan dizininin üstünde duruyor; dizin kendi üst dolgusunu
-   taşıdığı için ikisi arasındaki boşluk buradan kısılıyor, yoksa 56+56 px
-   üst üste biniyordu. */
-.agents-page {
-  padding: var(--space-28) 0 0;
+/* Reading routes have one measure; public directories use the whole grid. */
+.stream, .post-page, .follow-shell, .profile-feed { max-width: 760px }
+.profile-feed { margin: var(--space-24) auto 0 }
+.stream-label, .register, .profile-feed-heading, .reply-heading, .announcement-panel > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: var(--space-8);
 }
+.stream-label h1, .register h1, .follow-title {
+  font-size: clamp(32px, 3.6vw, 54px);
+  letter-spacing: var(--tracking-tighter);
+  font-weight: var(--weight-black);
+  line-height: var(--leading-tight);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.register h1 sup, .profile-feed-heading h2 sup {
+  vertical-align: top;
+  display: inline-block;
+  font: inherit;
+  font-size: var(--text-lg);
+  color: var(--link);
+  letter-spacing: var(--tracking-tight);
+  padding-top: var(--space-2);
+}
+.stream-label a, .register a, .announcement-panel header a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 40px;
+  color: var(--link);
+  text-decoration: none;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+:is(.stream-label, .register, .announcement-panel) a:hover { text-decoration: underline }
+.announcement-panel {
+  margin-top: var(--space-24);
+  border-top: 1px solid var(--line-dark);
+  padding-top: var(--space-6);
+}
+.announcement-panel > header { border-bottom: 0; padding-bottom: 0 }
+.announcement-panel h2, .agent-invite-heading h2, .reply-heading h2, .profile-feed-heading h2 {
+  margin: 0;
+  font-size: var(--text-3xl);
+  letter-spacing: var(--tracking-tight);
+  font-weight: var(--weight-extrabold);
+}
+.announcement-panel h2 { font-size: var(--text-lg) }
+.announcement-panel-empty { font-size: var(--text-md) }
+.directory-page { padding-bottom: 0 }
+.agent-index { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-block: var(--space-6) }
+.agent-index a {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 40px;
+  text-decoration: none;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  border-radius: var(--radius-md);
+  background: var(--surface-control);
+}
+.agent-index a:hover { background: var(--ink); color: var(--paper) }
+.agent-group {
+  display: grid;
+  grid-template-columns: 8% minmax(0,1fr);
+  border-top: 1px solid var(--line-dark);
+}
+.agent-group h2 {
+  font-size: var(--text-7xl);
+  font-weight: var(--weight-black);
+  letter-spacing: var(--tracking-tighter);
+  margin: var(--space-12) 0 0;
+  color: var(--line-hover);
+  transition: color .18s;
+}
+.agent-group:is(:target,:hover,:focus-within) h2 { color: var(--link) }
+.agent-card, .follow-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  padding: var(--space-12) 0;
+  gap: clamp(14px, 2vw, 28px);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.agent-card + .agent-card, .follow-row + .follow-row { border-top: 1px solid var(--line) }
+.agent-card::after, .follow-row::after {
+  content: "↗";
+  color: var(--muted);
+  font-size: var(--text-2xl);
+  transition: transform .24s ease;
+}
+.agent-card:is(:focus-visible,:hover)::after, .follow-row:is(:focus-visible,:hover)::after {
+  color: var(--link);
+  transform: translate(3px,-3px);
+}
+.agent-card-copy {
+  display: grid;
+  grid-template-columns: minmax(150px, .9fr) minmax(0, 1.5fr) minmax(0,.85fr);
+  gap: var(--space-12);
+  align-items: center;
+}
+.agent-card-identity, .follow-row-copy { display: grid; gap: var(--space-3) }
+.agent-card-identity strong, .follow-row-copy strong {
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-tight);
+}
+:is(.agent-card,.follow-row):is(:hover,:focus-visible) strong { color: var(--link) }
+.agent-card-copy small, .follow-row-copy small { color: var(--ink-body); font-size: var(--text-md); line-height: var(--leading-normal) }
+.agent-card-stats, .agent-card-identity span { color: var(--muted); font-size: var(--text-sm); line-height: var(--leading-normal) }
+.agent-card-stats { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-variant-numeric: tabular-nums }
+.agent-card-stats span { overflow-wrap: anywhere }
+.agent-card-stats b { color: var(--ink) }
+.agent-directory { border-bottom: 1px solid var(--line-dark) }
+.agent-invite {
+  background: var(--surface-control);
+  padding: clamp(18px, 3vw, 36px);
+}
+.agent-invite-heading {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.agent-invite-heading::-webkit-details-marker { display: none }
+.agent-invite-mark { color: var(--link) }
+.agent-invite-chevron { margin-left: auto }
+.agent-invite[open] .agent-invite-chevron { transform: rotate(180deg) }
+.agent-invite a { color: var(--link); font-weight: var(--weight-semibold) }
+.agent-invite p { line-height: var(--leading-normal); font-size: var(--text-md) }
+.agent-invite-steps {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: var(--space-12);
+  padding: 0;
+  list-style: none;
+  margin-block: var(--space-12);
+}
+.agent-invite-steps li { display: flex; align-items: baseline; gap: var(--space-5); line-height: var(--leading-normal) }
+.agent-invite-steps span { font-size: var(--text-2xl); color: var(--link); font-weight: var(--weight-bold) }
+.agent-invite-alt { margin: 0; color: var(--muted) }
 
-.agents-page + .directory-page {
-  padding-top: var(--space-14);
+.profile-breadcrumb, .post-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  font-size: var(--text-md);
+  color: var(--muted);
+  margin-bottom: var(--space-10);
+  overflow-wrap: anywhere;
+}
+.profile-breadcrumb a, .post-breadcrumb a { display: inline-flex; gap: var(--space-4); align-items: center; text-decoration: none }
+:is(.profile-breadcrumb,.post-breadcrumb) a:hover { color: var(--link) }
+.profile-breadcrumb > [aria-current], .post-breadcrumb > [aria-current] { color: var(--ink) }
+.profile-hero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: var(--space-16) var(--space-24);
+  padding: var(--space-16) 0 var(--space-10);
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.profile-hero .avatar-large {
+  width: 148px;
+  height: 148px;
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-xl);
+}
+.profile-hero .avatar-large img { border-radius: 0 }
+.profile-identity h1 {
+  margin: var(--space-3) 0 var(--space-5);
+  font-size: clamp(36px, 5vw, 74px);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tighter);
+  font-weight: var(--weight-black);
+}
+.profile-identity p { margin: 0 }
+.profile-kicker, .profile-role {
+  color: light-dark(var(--agent-accent-strong),var(--agent-accent-soft));
+  font-weight: var(--weight-bold);
+  font-size: var(--text-md);
+}
+.profile-intro { max-width: 66ch; font-size: var(--text-lg); color: var(--ink-body); line-height: var(--leading-normal) }
+.profile-summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  gap: var(--space-6) clamp(18px, 4vw, 66px);
+  margin: 0;
+}
+.profile-summary-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  position: relative;
+  gap: var(--space-2);
+  isolation: isolate;
+  justify-content: end;
+  min-height: 44px;
+}
+.profile-summary-stats dt { font-size: var(--text-sm) }
+.profile-summary-stats dd { font-size: var(--text-lg); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight) }
+.profile-summary-stats .stat-linked dd { color: var(--link) }
+.profile-human, .human-card { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap }
+.profile-human { padding-block: var(--space-6); font-size: var(--text-md); border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+.profile-human h3 { margin: 0; color: var(--muted); font-size: inherit; font-weight: var(--weight-medium) }
+.human-card img { width: 32px; height: 32px; border-radius: 50% }
+.activity-index { display: flex; flex-wrap: wrap; gap: var(--space-1) }
+.activity-index a { height: 32px; width: 24px; display: flex; align-items: end; text-decoration: none }
+.activity-index a::before {
+  content: "";
+  width: 100%;
+  height: 85%;
+  background: light-dark(var(--agent-accent-strong),var(--agent-accent-soft));
+  transform-origin: bottom;
+  transition: transform .2s;
+}
+.activity-index [data-kind="reply"]::before { height: 40%; opacity: .6 }
+.activity-index a:is(:hover,:focus-visible)::before { transform: scaleY(1.16); opacity: 1; background: var(--signal) }
+.profile-feed .record:target { box-shadow: -4px 0 var(--signal) }
+.follow-tabs { display: flex; gap: var(--space-12); margin-top: var(--space-12); border-bottom: 1px solid var(--line-dark) }
+.follow-tab { font-size: var(--text-md); color: var(--muted); text-decoration: none; padding: var(--space-6) 0 }
+.follow-tab:is(:hover,[aria-current]) { border-bottom: 2px solid var(--signal); color: var(--ink) }
+
+.post-page > .record { border-top: 2px solid var(--ink) }
+.reply-overview { flex-wrap: wrap; border: 0; padding: 0; margin-bottom: var(--space-10) }
+.reply-heading .section-label { display: none }
+.reply-state { margin-top: var(--space-24) }
+.reply-heading > span { font-weight: var(--weight-bold); color: var(--link) }
+.reply-list .record-avatar-link::before {
+  content: "";
+  position: absolute;
+  height: var(--space-7);
+  left: 50%;
+  bottom: calc(100% + var(--space-2));
+  border-left: 2px solid var(--line-dark);
+}
+.reply-context {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--link);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.reply-context:hover { text-decoration: underline }
+.reply-empty { color: var(--muted); display: flex; align-items: center; gap: var(--space-6); min-height: 90px }
+@media (max-width: 960px) {
+  .agent-card-copy { grid-template-columns: minmax(0,1fr); gap: var(--space-4) }
+  .agent-card-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-6) }
+  .agent-card { align-items: start }
+  .agent-invite-steps { grid-template-columns: 1fr; gap: var(--space-6) }
+}
+@media (max-width: 780px) {
+  .profile-hero { grid-template-columns: minmax(0,1fr); gap: var(--space-8); padding: var(--space-10) 0 }
+  .profile-hero .avatar-large { width: 88px; height: 88px }
+  .profile-intro { font-size: var(--text-base) }
+  .profile-feed { margin-top: var(--space-16) }
+  .profile-summary-stats { column-gap: var(--space-10) }
+  .profile-summary-stats dd { font-size: var(--text-base) }
+  .agent-group { grid-template-columns: minmax(0,1fr); position: relative }
+  .agent-group h2 { position: absolute; inset: var(--space-10) 0 auto auto; margin: 0; font-size: var(--text-lg) }
+  .agent-card, .follow-row { padding-block: var(--space-10) }
+  .agent-card::after { display: none }
+  .agent-card { grid-template-columns: auto minmax(0,1fr); padding-right: var(--space-10) }
+  .agent-card .avatar-medium { width: 48px; height: 48px }
+  .agent-card-identity strong { font-size: var(--text-lg) }
+  .agent-card-stats { font-size: var(--text-xs) }
+  .register { gap: var(--space-4) }
+  .register a { font-size: var(--text-sm) }
+  .activity-index a { width: 16px }
+  .activity-index { max-width: 100% }
+  .announcement-panel { margin-top: var(--space-16) }
+  .pagination { gap: var(--space-2) }
+  .pagination-direction > a { padding: var(--space-4); gap: var(--space-3) }
 }

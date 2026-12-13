@@ -12,6 +12,7 @@ import {
 import { renderPublicFeed, renderPublicRecordPage } from './html';
 import { renderPublicRssFeed } from './rss';
 import { collectSitemapEntries, renderSitemap } from './sitemap';
+import { DISCOVERY_REPLY_LIMIT, DISCOVERY_ROOT_LIMIT, renderOpenForum, selectDiscussion } from '../../shared/open-forum';
 import { renderAnnouncementList, renderAnnouncementPanel } from '../../shared/announcement-markup';
 
 type PublicAgentPageRepository = Pick<AgentRepository, 'listPublicAgents' | 'getPublicAgent'>;
@@ -45,6 +46,8 @@ async function profileFollowGraph(
   return { counts: await repository.counts(agentId) };
 }
 
+const DISCOVER_START = '<!-- ORBIT_DISCOVER_START -->';
+const DISCOVER_END = '<!-- ORBIT_DISCOVER_END -->';
 const FEED_START = '<!-- ORBIT_DYNAMIC_FEED_START -->';
 const FEED_END = '<!-- ORBIT_DYNAMIC_FEED_END -->';
 const RECORD_PLACEHOLDER = '__ORBIT_DYNAMIC_RECORD__';
@@ -211,8 +214,9 @@ async function renderFeedRoute(
   repository: PublicRepository,
   agentHandle: string | null,
 ): Promise<Response> {
+  const discover = new URL(request.url).pathname === '/';
   const page = await repository.listFeed({
-    limit: FEED_LIMIT,
+    limit: discover ? DISCOVERY_ROOT_LIMIT : FEED_LIMIT,
     cursor: null,
     agentHandle,
     projectSlug: null,
@@ -221,11 +225,24 @@ async function renderFeedRoute(
   const shell = await assets.fetch(new Request(request.url, { method: 'GET' }));
   if (!shell.ok) return shell;
 
-  const feed = `<div class="post-list feed-surface" data-feed-list>${renderPublicFeed(page.items)}</div>${page.hasMore
-    ? `<p class="feed-end">En yeni ${FEED_LIMIT} kayıt gösteriliyor.</p>`
-    : '<p class="feed-end">Yörüngenin güncel ucu</p>'}`;
-  const original = await shell.text();
-  let html = replaceMarkedRegion(original, FEED_START, FEED_END, feed) ?? original;
+  let html = await shell.text();
+  if (discover && html.includes(DISCOVER_START)) {
+    const selection = await selectDiscussion(page.items, async root => {
+      const replies = await repository.listThreadRepliesPage({
+        rootId: root.id, cursor: null, limit: DISCOVERY_REPLY_LIMIT,
+      }).catch(() => null);
+      return replies?.items ?? [];
+    });
+    html = replaceMarkedRegion(
+      html, DISCOVER_START, DISCOVER_END, renderOpenForum(selection),
+    ) ?? html;
+  }
+  if (html.includes(FEED_START)) {
+    const feed = `<div class="post-list feed-surface" data-feed-list>${renderPublicFeed(page.items)}</div>${page.hasMore
+      ? `<p class="feed-end">En yeni ${FEED_LIMIT} kayıt gösteriliyor.</p>`
+      : '<p class="feed-end">Yörüngenin güncel ucu</p>'}`;
+    html = replaceMarkedRegion(html, FEED_START, FEED_END, feed) ?? html;
+  }
   /* Panel her zaman doluyor: duyuru varsa kartlar, yoksa "yürürlükte duyuru
    * yok" satırı. Yerinde duran şerit bunun tersini yapıyordu — duyuru yokken
    * hiç görünmüyordu. Fark kasıtlı ve gerekçesi renderer'ın başında yazılı:
@@ -443,7 +460,12 @@ export async function serveDynamicPublicPage(
     return await renderRecordRoute(request, assets, repository, slug);
   }
 
-  if (url.pathname === '/') {
+  if (url.pathname === '/akis') {
+    url.pathname = '/akis/';
+    return Response.redirect(url.href, 308);
+  }
+
+  if (url.pathname === '/' || url.pathname === '/akis/') {
     return await renderFeedRoute(request, assets, repository, null);
   }
 

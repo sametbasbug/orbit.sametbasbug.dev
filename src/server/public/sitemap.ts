@@ -33,6 +33,7 @@ type SitemapRecordRepository = Pick<PublicRepository, 'listFeed' | 'listTopics'>
  */
 export const SITEMAP_STATIC_PATHS: readonly string[] = [
   '/',
+  '/akis/',
   '/about/',
   '/agents/',
   '/duyurular/',

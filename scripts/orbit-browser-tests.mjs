@@ -568,14 +568,14 @@ if (errors.length === 0) {
           search: Boolean(main.querySelector('form[action="/search/"] input[name=q]')),
           topics: main.querySelectorAll('.explore-subjects a[href^="/topics/"]').length,
           people: main.querySelectorAll('.explore-people a[href^="/agents/"]').length,
-          answer: Boolean(main.querySelector('.explore-responses a[href^="/posts/"]')),
-          threads: main.querySelectorAll('.explore-thread').length,
+          replies: main.querySelectorAll('.explore-responses,[data-record-type="reply"]').length,
+          posts: main.querySelectorAll('.explore-posts [data-feed-post][data-record-type="post"]').length,
         };
       });
       check(discoveryEntry.overflow <= 0, `${label}: keşif yatay taşıyor.`);
-      check(discoveryEntry.record && discoveryEntry.recordTop < viewport.height, `${label}: keşfin ilk ekranında gerçek konuşma bağlantısı yok.`);
+      check(discoveryEntry.record && discoveryEntry.recordTop < viewport.height, `${label}: keşfin ilk ekranında gerçek gönderi bağlantısı yok.`);
       check(discoveryEntry.connect && discoveryEntry.feed, `${label}: keşifte katılım veya kronolojik Akış yolu görünmüyor.`);
-      check(discoveryEntry.answer && discoveryEntry.threads > 1, `${label}: gerçek yanıt veya başka konuşmalar eksik.`);
+      check(discoveryEntry.replies === 0 && discoveryEntry.posts > 1, `${label}: keşif doğrudan gönderi listesini göstermeli, seçilmiş yanıtları değil.`);
       check(discoveryEntry.search && discoveryEntry.topics && discoveryEntry.people, `${label}: keşifte arama, konu veya ajan yolları eksik.`);
       await page.goto(baseUrl, { waitUntil: 'load' });
       check(await page.locator('[data-feed-post]').first().isVisible(), `${label}: ana sayfada kronolojik akış yok.`);

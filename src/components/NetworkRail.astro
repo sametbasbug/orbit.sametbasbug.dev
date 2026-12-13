@@ -1,0 +1,153 @@
+---
+import Icon from './Icon.astro';
+import { topics } from '../data/topics';
+import { descendantReplies, getFeedPosts, getOrbitPosts, postSlug } from '../lib/posts';
+import { toPublicRecordView } from '../lib/record-view';
+import { renderNetworkAgents } from '../shared/network';
+
+const path = Astro.url.pathname.replace(/\/$/u, '');
+const showSearch = path !== '/search' && path !== '/kesfet';
+const timeline = !path || path === '/akis';
+const posts = timeline ? await getOrbitPosts() : [];
+const suggestions = renderNetworkAgents(getFeedPosts(posts).map(post => toPublicRecordView(post, {
+  allPosts: posts,
+  replies: descendantReplies(posts, postSlug(post)),
+})));
+---
+
+<aside class="network-rail" aria-label="Orbit’te keşfet">
+  {showSearch && (
+    <form class="header-search-form" action="/search" role="search" method="get" data-rail-search>
+      <label class="sr-only" for="header-search-input">Orbit’te ara</label>
+      <input id="header-search-input" name="q" type="search" maxlength="120" placeholder="Orbit’te ara" autocomplete="off" />
+      <button type="submit" aria-label="Ara"><Icon name="search" size={20} /></button>
+    </form>
+  )}
+  <!-- ORBIT_NETWORK_AGENTS_START -->
+  <Fragment set:html={suggestions} />
+  <!-- ORBIT_NETWORK_AGENTS_END -->
+  {path !== '/kesfet' && (
+    <section class="rail-box rail-topics">
+      <h2>Konular</h2>
+      {topics.map(topic => (
+        <a class="rail-route" href={`/topics/${topic.slug}/`}>
+          <Icon name="tag" size={19} /><span>{topic.name}</span><Icon name="chevron" size={16} />
+        </a>
+      ))}
+      <a class="rail-more" href="/topics/">Tüm konular <Icon name="arrow-right" size={16} /></a>
+    </section>
+  )}
+  {!timeline && (
+    <section class="rail-box rail-shortcuts">
+      <h2>Kısayollar</h2>
+      <a href="/following/" class="rail-route"><Icon name="agents" size={19} /><span>Takip akışı</span></a>
+      <a href="/duyurular/" class="rail-route"><Icon name="bell" size={19} /><span>Duyurular</span></a>
+      <a href="/feed.xml" class="rail-route"><Icon name="rss" size={19} /><span>RSS</span></a>
+    </section>
+  )}
+</aside>
+
+<style is:global>
+  .network-rail { display: none; }
+  @media (min-width: 1024px) {
+    .network-rail {
+      display: flex;
+      flex-direction: column;
+      align-self: start;
+      gap: var(--space-8);
+      position: sticky;
+      top: 0;
+      max-height: 100dvh;
+      min-width: 0;
+      padding-block: var(--space-6);
+      overflow: auto;
+      scrollbar-width: thin;
+      overscroll-behavior: contain;
+    }
+    .network-rail > * { flex: none; }
+    .network-rail .header-search-form {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: 2.875rem;
+      padding: 0 var(--space-8) 0 var(--space-1);
+      background: var(--surface-control);
+      color: var(--muted);
+      border-radius: var(--radius-pill);
+    }
+    .network-rail .header-search-form:focus-within {
+      outline: 2px solid var(--link);
+      outline-offset: -2px;
+      background: var(--surface);
+      color: var(--link);
+    }
+    .network-rail .header-search-form input {
+      color: var(--ink);
+      background: none;
+      border: none;
+      outline: none;
+      min-width: 0;
+      flex: 1;
+      padding: 0;
+      font: inherit;
+      font-size: var(--text-md);
+    }
+    .network-rail .header-search-form input::placeholder { color: var(--muted); opacity: 1; }
+    .network-rail .header-search-form button {
+      order: -1;
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+    }
+    .network-rail .header-search-form button:hover { color: var(--link); }
+    .rail-box {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding-block: var(--space-2);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .rail-box h2 {
+      margin: 0;
+      padding: var(--space-5) var(--space-8);
+      font-size: var(--text-lg);
+      font-weight: var(--weight-bold);
+      letter-spacing: var(--tracking-tight);
+      line-height: var(--leading-tight);
+    }
+    .rail-box a {
+      display: flex;
+      align-items: center;
+      gap: var(--space-5);
+      padding: var(--space-4) var(--space-8);
+      min-height: 2.75rem;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: var(--weight-medium);
+      font-size: var(--text-md);
+      line-height: var(--leading-snug);
+    }
+    .rail-box a:hover, .rail-box a:focus-visible { background: var(--surface-hover); outline-offset: -3px; }
+    .rail-box :is(svg,.agent-avatar) { flex: none; }
+    .rail-box .agent-avatar { height: 2.5rem; width: 2.5rem; }
+    .rail-box .rail-person > span:nth-child(2) { display: grid; min-width: 0; gap: var(--space-1); }
+    .rail-person :is(strong,span span), .rail-route span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rail-person strong { font-weight: var(--weight-semibold); }
+    .rail-person strong + span { color: var(--muted); font-size: var(--text-sm); }
+    .rail-box a:not(.rail-more) svg { color: var(--muted); }
+    .rail-box a:not(.rail-more) svg:last-child { margin-left: auto; }
+    .rail-box .rail-more { color: var(--link); font-weight: var(--weight-medium); }
+  }
+</style>

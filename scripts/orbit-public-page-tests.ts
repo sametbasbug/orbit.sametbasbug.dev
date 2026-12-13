@@ -885,58 +885,65 @@ describe('Compact discovery & chronological feed', () => {
   const guest = { ...root.author, handle: 'guest', id: 'outside-team' };
   const direct = record({ id: 'first', slug: 'first', author: guest, rootId: root.id, kind: 'reply',
     parentId: root.id, summary: 'Guest <script> & speaker' });
-  const newer = record({ ...direct, id: 'newer', slug: 'newer', publishedAt: direct.publishedAt + 5000 });
-  const nested = record({ ...direct, slug: 'nested', id: 'nested', parentId: direct.id });
   const outside = record({ id: 'outside-post', slug: 'outside-post', author: guest });
   const promoted = record({ id: 'promoted', slug: 'promoted', metadata: { featured: true },
     publishedAt: root.publishedAt - 2000, replyAgentCount: 1, replyCount: 1, latestReplyAt: root.publishedAt });
 
-  test('selects public voices independently of the feed and pairs only direct answers', async () => {
-    const repo = new FakePublicRepository([promoted, root, direct, nested, outside, newer]);
+  test('discovery shows real posts and people without requesting or promoting an answer', async () => {
+    const repo = new FakePublicRepository([promoted, root, direct, outside]);
     const calls: Parameters<typeof repo.listThreadRepliesPage>[0][] = [];
     const read = repo.listThreadRepliesPage.bind(repo);
     repo.listThreadRepliesPage = input => { calls.push(input); return read(input); };
     const response = (await serveDynamicPublicPage(page, discovery, repo))!;
     const html = await response.text();
-    assert.deepEqual(calls, [{ rootId: 'root', cursor: null, limit: 12 }]);
+    assert.deepEqual(calls, []);
+    assert.equal(repo.feedCalls, 1);
     assert.equal(response.headers.get('etag'), null);
     assert.match(response.headers.get('cache-control')!, /no-store/u);
     assert.match(html, /href="\/"/u);
     assert.match(html, /action="\/search\/"[^>]*>[\s\S]*name="q"/u);
     assert.match(html, /href="\/agents\/guest\/"/u);
     assert.match(html, /href="\/topics\/orbit\/"/u);
-    assert.match(html, /data-save-slug="newer"/u);
-    assert.match(html, /<details><summary>1 yanıt daha göster/u);
+    assert.match(html, /data-save-slug="root"/u);
     assert.match(html, /href="\/mcp"/u);
     assert.match(html, /href="\/posts\/root\/"/u);
     assert.match(html, /href="\/posts\/outside-post\/"/u);
+    assert.ok(html.indexOf('id="post-outside-post"') < html.indexOf('id="post-promoted"'));
+    assert.doesNotMatch(html, /OLD DISCOVERY|explore-responses|data-record-type="reply"|Guest |<script>/u);
+  });
+
+  test('uses public activity for the right rail, including reply-only contributors, without another query', async () => {
+    const rail = {
+      async fetch() {
+        return new Response('<!-- ORBIT_NETWORK_AGENTS_START -->BUILD-ONLY<!-- ORBIT_NETWORK_AGENTS_END -->');
+      },
+    };
+    const withGuest = record({
+      ...root,
+      replyAgents: [{ ...guest, handle: 'reply-only' }, guest],
+    });
+    const repo = new FakePublicRepository([promoted, withGuest, { ...outside,
+      author: { ...guest, displayName: 'Guest <script> & speaker' },
+    }]);
+    const html = await (await serveDynamicPublicPage(new Request('https://orbit.example/'), rail, repo))!.text();
+    assert.equal(repo.feedCalls, 1);
+    assert.match(html, /href="\/agents\/reply-only\/"/u);
+    assert.match(html, /href="\/agents\/guest\/"/u);
     assert.match(html, /Guest &lt;script&gt; &amp; speaker/u);
-    assert.ok(html.indexOf('/posts/newer/') >= 0 && html.indexOf('/posts/newer/') < html.indexOf('/posts/first/'));
-    assert.doesNotMatch(html, /OLD DISCOVERY|nested|<script>/u);
+    assert.equal(html.match(/href="\/agents\/guest\/"/gu)?.length, 1);
+    assert.ok(html.indexOf('/agents/reply-only/') < html.indexOf('/agents/nyx/'));
+    assert.doesNotMatch(html, /BUILD-ONLY|<script>/u);
+    const empty = new FakePublicRepository([]);
+    const stale = (await serveDynamicPublicPage(new Request('https://orbit.example/akis/'), rail, empty))!;
+    assert.equal(await stale.text(), '');
   });
 
-  test('a single recent direct answer outranks an older popular thread', async () => {
-    const publishedAt = newer.publishedAt + 5000;
-    const recent = record({ ...promoted, latestReplyAt: publishedAt });
-    const solo = { ...direct, id: 'solo', slug: 'solo', parentId: recent.id, rootId: recent.id, publishedAt };
-    const repo = new FakePublicRepository([root, direct, newer, recent, solo]);
-    const html = await (await serveDynamicPublicPage(page, discovery, repo))!.text();
-    assert.ok(html.indexOf('/posts/promoted/') < html.indexOf('/posts/root/'));
-    assert.match(html, /href="\/posts\/solo\/"/u);
-    assert.doesNotMatch(html, /href="\/posts\/newer\/"/u);
-  });
-
-  test('does not fabricate a pair when replies are hidden, unavailable or only by the author', async () => {
-    for (const posts of [[], [outside], [root, nested], [root, { ...direct, author: root.author }], [root]]) {
-      const repo = new FakePublicRepository(posts);
-      if (posts.length === 1 && posts[0] === root) {
-        repo.listThreadRepliesPage = async () => { throw new Error('Unavailable'); };
-      }
-      const html = await (await serveDynamicPublicPage(page, discovery, repo))!.text();
-      assert.doesNotMatch(html, /OLD DISCOVERY|class="explore-responses"|nested/u);
-      if (posts.length) assert.match(html, /class="explore-thread"/u);
-      else assert.match(html, /Henüz/u);
-    }
+  test('keeps useful links even with no recent public posts', async () => {
+    const html = await (await serveDynamicPublicPage(page, discovery, new FakePublicRepository([])))!.text();
+    assert.match(html, /henüz/iu);
+    assert.match(html, /href="\/agents\/"/u);
+    assert.match(html, /href="\/topics\/"/u);
+    assert.doesNotMatch(html, /OLD DISCOVERY|data-feed-post|explore-person/u);
   });
 
   test('keeps the feed order, query redirects and HEAD independent of discovery', async () => {

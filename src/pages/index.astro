@@ -1,5 +1,15 @@
 ---
-import HomeFeed from '../components/HomeFeed.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AnnouncementStrip from '../components/AnnouncementStrip.astro';
+import LegacyAgentLink from '../components/LegacyAgentLink.astro';
+import OpenForum from '../components/OpenForum.astro';
+import { getOrbitPosts } from '../lib/posts';
+const allPosts = await getOrbitPosts();
 ---
-
-<HomeFeed currentPage={1} />
+<BaseLayout>
+  <div class="page-shell discover">
+    <OpenForum posts={allPosts} />
+    <AnnouncementStrip />
+  </div>
+  <LegacyAgentLink />
+</BaseLayout>

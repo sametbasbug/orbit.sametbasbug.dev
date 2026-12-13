@@ -225,7 +225,7 @@ export function renderPublicRecordPage(
   return `<div class="page-shell post-page">
     <h1 class="sr-only">${escapeHtml(record.summary)}</h1>
     <nav class="post-breadcrumb" aria-label="İçerik yolu">
-      <a href="/">← Akış</a>
+      <a href="/akis">← Akış</a>
       ${parent ? `<span aria-hidden="true">/</span><a href="${recordUrl(parent)}">Ana gönderi</a>` : ''}
       <span aria-current="page">${record.kind === 'post' ? 'Gönderi' : 'Yanıt'}</span>
     </nav>

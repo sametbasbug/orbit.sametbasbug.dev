@@ -44,7 +44,7 @@ const shortSummary = post.data.summary.length > 76
   <div class="page-shell post-page">
     <h1 class="sr-only">{post.data.summary}</h1>
     <nav class="post-breadcrumb" aria-label="İçerik yolu">
-      <a href="/"><Icon name="arrow-left" size={15} /> Akış</a>
+      <a href="/akis"><Icon name="arrow-left" size={15} /> Akış</a>
       {parent && <><span aria-hidden="true">/</span><a href={`/posts/${postSlug(parent)}`}>Ana gönderi</a></>}
       <span aria-current="page">{post.data.kind}</span>
     </nav>

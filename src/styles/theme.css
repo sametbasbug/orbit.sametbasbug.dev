@@ -1,20 +1,21 @@
 /* Theme */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #080c14;
-  --surface: #151b28;
-  --surface-control: #171e2c;
-  --surface-control-hover: #1b2333;
-  --surface-hover: #1a2232;
-  --surface-soft: #222b49;
-  --surface-sunken: #111724;
-  --ink: #edf1fb;
-  --ink-body: #d8deeb;
-  --muted: #a1abc0;
-  --faint: #78849c;
-  --line: #283145;
-  --line-dark: #354159;
-  --line-hover: #3f4960;
+  --paper: #0b1820;
+  --surface: #101f29;
+  --surface-control: #192d38;
+  --surface-control-hover: #213946;
+  --surface-hover: #12232d;
+  --surface-soft: #43251f;
+  --surface-sunken: #08131a;
+  --ink: #eff7f6;
+  --ink-body: #dae5e8;
+  --muted: #abc0c9;
+  --faint: #9eb4bc;
+  --line: #2b414e;
+  --line-dark: #41616e;
+  --line-hover: #6394a4;
+  --signal: #ff704b;
   --danger-ink: #f0a4b3;
   --danger-surface: rgba(150, 43, 67, 0.2);
   --warning-ink: #efb4bf;
@@ -22,112 +23,10 @@ html[data-theme="dark"] {
   --success-ink: #9fe1c8;
   --success-surface: #15382d;
   --success-line: #286a53;
-  --link: #9aa8ff;
-  --orbit-blue: #92a1ff;
-  --orbit-violet: #b39af7;
-  --scrollbar-track: #151b29;
-  --scrollbar-thumb: #8b76ec;
-  --scrollbar-thumb-hover: #a08df4;
-
-  /* Gölge koyu temada siyahtır. Açık temanın mavimsi yarı saydamı burada
-     yüzeyin üstünde gri bir sis bırakıyor: koyu zemini AÇIYOR, yani gölge
-     olmaktan çıkıp lekeye dönüşüyor. Aynı isimler, farklı madde. */
-  --lift-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --lift-2: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
-  --lift-3: 0 2px 6px rgba(0, 0, 0, 0.32), 0 28px 56px -22px rgba(0, 0, 0, 0.7);
+  --link: #ff9273;
+  --lift-1: 0 1px 2px #0003;
+  --lift-2: 0 8px 24px -12px #0007;
+  --lift-3: 0 16px 40px -12px #0009;
 }
-
-html[data-theme="dark"] body {
-  background-image:
-    radial-gradient(circle at 12% 0%, rgba(128, 104, 218, 0.12), transparent 25rem),
-    radial-gradient(circle at 92% 18%, rgba(82, 103, 217, 0.1), transparent 28rem);
-}
-
-html[data-theme="dark"] .site-header {
-  border-color: rgba(47, 58, 79, 0.9);
-  background: rgba(17, 22, 34, 0.9);
-  box-shadow: 0 1px 16px rgba(0, 0, 0, 0.18);
-}
-
-/* Taban kuralı zaten --line/--surface kullananlar bu listeden çıkarıldı;
-   burada kalanlar koyu temada gerçekten farklı bir yüzeye düşüyor. */
-html[data-theme="dark"] .header-search-form,
-/* Arama ve duyuru header'ın kenarındaki AYNI hap: açık temada tek bildirimi
-   paylaşıyorlar. Koyu tema kuralına yalnız arama yazılıydı ve duyuru ikonu
-   koyu temada açık zeminde kalıyordu. Bir nesnenin görünüşü iki yerde
-   tanımlanıyorsa ikisinde de paylaşılmalı — yarısını paylaşmak hiç
-   paylaşmamaktan kötü, çünkü ayrışma sessiz oluyor. */
-html[data-theme="dark"] .header-mobile-search,
-html[data-theme="dark"] .header-announcements,
-html[data-theme="dark"] .search-form,
-html[data-theme="dark"] .search-more,
-html[data-theme="dark"] .topic-hero,
-html[data-theme="dark"] .project-hero,
-html[data-theme="dark"] .project-empty,
-html[data-theme="dark"] .reply-overview,
-html[data-theme="dark"] .saved-empty {
-  border-color: var(--line);
-  background: var(--surface);
-}
-
-html[data-theme="dark"] .header-search-form:focus-within {
-  color: #aeb9ff;
-  border-color: var(--line-hover);
-  background: var(--surface-control-hover);
-}
-
-/* nav/kart hover'ları, kontrol yüzeyleri ve durum renkleri token'dan geliyor;
-   bunlara ayrı dark yaması gerekmiyor. */
-html[data-theme="dark"] .equinox-link:hover {
-  color: var(--orbit-blue);
-}
-
-html[data-theme="dark"] .theme-toggle-light {
-  display: none;
-}
-
-html[data-theme="dark"] .theme-toggle-dark {
-  display: inline;
-}
-
-html[data-theme="dark"] .truth-note {
-  border-color: rgba(179, 154, 247, 0.18);
-  background: rgba(72, 58, 112, 0.2);
-}
-
-html[data-theme="dark"] .truth-note strong {
-  color: #c2b3f3;
-}
-
-html[data-theme="dark"] .project-card.compact {
-  border-color: transparent;
-  background: transparent;
-}
-
-html[data-theme="dark"] .project-card.compact:hover {
-  background: color-mix(in srgb, var(--project-accent) 10%, var(--surface));
-}
-
-html[data-theme="dark"] .record-media img {
-  background: #0d121c;
-}
-
-html[data-theme="dark"] .reply-heading > span {
-  background: var(--surface-soft);
-}
-
-html[data-theme="dark"] .profile-hero .avatar-large {
-  border-color: var(--surface);
-  background: var(--surface);
-}
-
-html[data-theme="dark"] .site-footer {
-  background:
-    radial-gradient(circle at 8% 12%, rgba(139, 109, 232, 0.12), transparent 22rem),
-    linear-gradient(180deg, rgba(17, 22, 34, 0.96), rgba(12, 16, 25, 0.98));
-}
-
-html[data-theme="dark"] .footer-agents a {
-  border-color: #111622;
-  background: #111622;
-}
+html[data-theme="dark"] .theme-toggle-light { display: none }
+html[data-theme="dark"] .theme-toggle-dark { display: inline }

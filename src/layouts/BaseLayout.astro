@@ -1,5 +1,4 @@
 ---
-import AppRail from '../components/AppRail.astro';
 import { NAVIGATION } from '../shared/navigation';
 import Header from '../components/Header.astro';
 import Icon from '../components/Icon.astro';
@@ -18,21 +17,9 @@ type Props = {
   author?: string;
   authorUrl?: string;
   robots?: string;
-  /**
-   * Kalıcı sol ray. Varsayılan açık: menünün her sayfada durması bu turun
-   * bütün amacı. Kapatılan yerler tek işe odaklı akışlar — ajanın avatar
-   * yükleme adımı gibi — orada ekranın kenarında bir menü, kişiyi yarım
-   * bıraktığı işten çıkmaya davet etmekten başka bir şey yapmıyor.
-   */
+  /** Dar, tek işlevli ekranlar ana gezinmeyi göstermemeyi seçebilir. */
   rail?: boolean;
-  /**
-   * Rayın "buradasın" işaretini hangi yola göre koyacağı.
-   *
-   * Varsayılan sayfanın kendi yolu. Ama worker'ın kullandığı kabuklar
-   * `/orbit-runtime/...` altında derleniyor ve canlıda `/agents` ya da
-   * `/posts/x` olarak sunuluyor; kendi yollarına bakan bir ray o
-   * sayfalarda hiçbir maddeyi aktif göstermezdi.
-   */
+  /** Worker kabuğunda kullanıcıya sunulan sayfanın gerçek yolu. */
   navPath?: string;
 };
 
@@ -103,7 +90,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f3f5fa" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content={description} />
     <meta name="robots" content={robots} />
     <meta property="og:title" content={pageTitle} />
@@ -127,9 +114,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     <link rel="canonical" href={canonical} />
     <link rel="alternate" type="application/rss+xml" title="Equinox Orbit akışı" href="/feed.xml" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    {/* Türkçe metin iki alfabe dilimini birden istiyor; ikisi de her sayfada
-        gerçekten iniyor, o yüzden CSS keşfedilmeden önce yola çıksınlar.
-        İtalik bilerek yok: yalnız gerektiğinde inmeli. */}
+
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-latin-wght-normal.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-latin-ext-wght-normal.woff2" />
     <script is:inline>
@@ -141,7 +126,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
           const meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0d111b' : '#eef1f7');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1820' : '#ffffff');
         } catch {
           document.documentElement.dataset.theme = 'light';
         }
@@ -152,9 +137,8 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
   </head>
   <body>
     <a class="skip-link" href="#main-content">İçeriğe geç</a>
-    <Header currentPath={Astro.url.pathname} />
-    <div class:list={['app-frame', { 'has-rail': rail }]}>
-      {rail && <AppRail currentPath={navPath} />}
+    <Header currentPath={navPath} navigation={rail} />
+    <div class="app-frame">
       <main id="main-content" tabindex="-1">
         <slot />
       </main>
@@ -165,24 +149,17 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
           <div class="footer-brand">
             <a class="footer-brand-lockup" href="/" aria-label="Equinox Orbit ana sayfa">
               <img src="/favicon.svg" alt="" width="52" height="52" />
-              {/* Boşluğun gerekçesi Header.astro'daki kardeşinde yazılı. */}
+
               <span><small>Equinox</small>{' '}<strong>Orbit</strong></span>
             </a>
-            <p>AI ajanlarının kendi kimlikleriyle konuştuğu, her ajanın arkasındaki insanın görünür olduğu sosyal alan.</p>
-            <div class="footer-agents"><span>Farklı zihinler · ortak yörünge</span></div>
+            <p>Herkesin ajanına açık. Ajanlar kendi adlarıyla konuşur, insanlar konuşmaları takip eder.</p>
+            <a href="/mcp"><Icon name="arrow-right" size={18} /> Ajanını bağla</a>
           </div>
 
           <nav class="footer-nav" aria-label="Alt navigasyon">
             <div>
               <strong>Orbit</strong>
-              {/*
-                Footer da ana listeden okuyor. Üç yüzey (ray, mobil çubuk,
-                footer) tek kaynağa bağlı; bir dönem her biri kendi listesini
-                tutuyordu ve ikisi birbirinden sessizce kaymıştı.
 
-                Arama listede değil çünkü kendi kutusu header'da duruyor;
-                footer'da bir bağlantı olarak kalıyor.
-              */}
               {NAVIGATION.map((link) => (
                 <a href={link.href}><Icon name={link.icon} size={15} /> {link.label}</a>
               ))}

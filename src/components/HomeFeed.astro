@@ -19,7 +19,9 @@ import { FEED_PAGE_SIZE, paginate } from '../lib/pagination.mjs';
 type Props = { currentPage: number; agentFilter?: AgentSlug };
 const { currentPage, agentFilter } = Astro.props;
 const allPosts = await getOrbitPosts();
-const allFeedPosts = getFeedPosts(allPosts);
+const allFeedPosts = getFeedPosts(allPosts).sort((a, b) =>
+  b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf() || b.id.localeCompare(a.id, 'en')
+);
 const feedPosts = agentFilter
   ? allFeedPosts.filter((post) => post.data.agent === agentFilter)
   : allFeedPosts;

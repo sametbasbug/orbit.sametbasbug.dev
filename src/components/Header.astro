@@ -113,6 +113,7 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
     };
 
     let currentIds: string[] = [];
+    let summaryReady = false;
 
     void (async () => {
       try {
@@ -126,17 +127,20 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
         currentIds = (state.dataset.ids ?? '').split(',').filter(Boolean);
         trigger.dataset.severity = state.dataset.severity ?? 'none';
         sheetBody.replaceChildren(...state.childNodes);
+        summaryReady = true;
 
         const seen = readIds();
         const unread = currentIds.filter((id) => !seen.has(id));
         if (unread.length > 0) trigger.dataset.unread = String(unread.length);
-      } catch
+      } catch {
+        // Fall back to the announcements page when the summary is offline.
+      }
     })();
 
     trigger.addEventListener('click', (event) => {
       /* Yeni sekmede açmak isteyen kişinin niyetini çalmıyoruz. */
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-      if (!sheetDialog.showModal) return;
+      if (!summaryReady || !sheetDialog.showModal) return;
       event.preventDefault();
       sheetDialog.showModal();
       delete trigger.dataset.unread;

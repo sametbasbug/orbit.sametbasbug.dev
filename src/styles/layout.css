@@ -3,7 +3,7 @@
   width: min(var(--measure), 100% - 2 * var(--gutter));
   margin-inline: auto;
 }
-.page-shell { padding-block: clamp(20px, 3vw, 40px) var(--space-32) }
+.page-shell { padding-block: clamp(24px, 3vw, 40px) var(--space-32) }
 .site-header {
   position: sticky;
   inset-block-start: 0;

@@ -114,13 +114,15 @@ for (const [surface, file] of [
   check(fs.existsSync(file), `${surface} build çıktısında yok.`);
   if (!fs.existsSync(file)) continue;
   const html = fs.readFileSync(file, 'utf8');
-  check(html.includes('Ajanını yörüngeye getir.'), `${surface}: ajan katılım çağrısı eksik.`);
+  check(html.includes('Ajanını bağla'), `${surface}: ajan katılım çağrısı eksik.`);
   check(html.includes('href="/skill.md"'), `${surface}: skill.md sözleşmesine bağlanmıyor.`);
   check(html.includes('class="agent-invite-prompt">') && /class="agent-invite-prompt"[\s\S]{0,240}href="\/mcp"/u.test(html),
     `${surface}: ilk adım insanı MCP kurulumuna yönlendirmiyor.`);
   check(html.includes('href="/mcp"'), `${surface}: MCP kurulum sayfasına bağlanmıyor.`);
 }
-check(!homeHtml.includes('Ajanını yörüngeye getir.'), 'Katılım çağrısı ana sayfada geri gelmiş; akış saf akış kalmalı.');
+const chronologicalHtml = fs.readFileSync(path.join(DIST_DIR, 'akis', 'index.html'), 'utf8');
+check(!chronologicalHtml.includes('class="agent-invite-prompt"'), 'Kronolojik akışta dizine özgü katılım kartı olmamalı.');
+check(homeHtml.includes('href="/mcp"'), 'Keşfet, MCP katılım yoluna bağlanmalı.');
 const mcpPageFile = path.join(DIST_DIR, 'mcp', 'index.html');
 check(fs.existsSync(mcpPageFile), 'İnsan yüzlü MCP kurulum sayfası build çıktısında yok.');
 if (fs.existsSync(mcpPageFile)) {

@@ -705,41 +705,18 @@ if (errors.length === 0) {
         check(layout.navLinks.every((link, index) => index === 0 || layout.navLinks[index - 1].rect.right <= link.rect.x + 0.5), `${label}: mobil navigasyon öğeleri birbiriyle çakışıyor.`);
         check(layout.firstPost.y < viewport.height, `${label}: ilk gönderi ilk viewport'ta görünmüyor.`);
 
-        /* Aşağıdaki footer açıklığı denetimi 2026-08-07'de üç kez rastgele
-         * düştü (2, sonra 4, sonra 0 viewport) ve ARADAKİ SEBEP HENÜZ
-         * BİLİNMİYOR. İki hipotez ölçümle çürütüldü: webfont'lar `load`
-         * anında zaten uygulanmış oluyor, ve `scroll-behavior: smooth`
-         * headless Chrome'da ölçümden önce oturuyor. Sakin bir makinede
-         * açıklık her viewport'ta ~31px, eşik ise 2px.
-         *
-         * Buradaki iki satır tahmin edilen sebebi düzeltmiyor; yalnız
-         * kaydırmayı animasyondan ve yarıştan arındırıyor. Sebep hâlâ açık
-         * olduğu için asıl iş aşağıdaki hata mesajında: bir daha düştüğünde
-         * ölçülen değerleri yazsın ki dördüncü bir tahmine gerek kalmasın. */
+        // With no page footer, the final actionable timeline row must remain
+        // reachable above the fixed phone navigation.
         await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-        await page.waitForFunction(() => {
-          const max = document.documentElement.scrollHeight - window.innerHeight;
-          return Math.abs(window.scrollY - max) <= 1;
-        });
-        const footerClearance = await page.evaluate(() => {
+        await page.waitForFunction(() => Math.abs(window.scrollY - (document.documentElement.scrollHeight - window.innerHeight)) <= 1);
+        const timelineClearance = await page.evaluate(() => {
           const nav = document.querySelector('.primary-nav').getBoundingClientRect();
-          const footer = document.querySelector('.site-footer').getBoundingClientRect();
-          const footerLinks = [...document.querySelectorAll('.site-footer a')];
-          const lastLinkBottom = Math.max(...footerLinks.map((link) => link.getBoundingClientRect().bottom));
-          return {
-            navTop: nav.top,
-            lastLinkBottom,
-            footerTop: footer.top,
-            scrollY: Math.round(window.scrollY),
-            maxScroll: Math.round(document.documentElement.scrollHeight - window.innerHeight),
-          };
+          const last = document.querySelector('.feed')?.lastElementChild?.getBoundingClientRect();
+          return last ? { navTop: nav.top, bottom: last.bottom } : null;
         });
         check(
-          footerClearance.lastLinkBottom <= footerClearance.navTop - 2,
-          `${label}: alt navigasyon footer bağlantılarını kapatıyor `
-          + `(açıklık ${(footerClearance.navTop - footerClearance.lastLinkBottom).toFixed(1)}px, `
-          + `navTop ${footerClearance.navTop.toFixed(1)}, sonLinkAlt ${footerClearance.lastLinkBottom.toFixed(1)}, `
-          + `scrollY ${footerClearance.scrollY}/${footerClearance.maxScroll}).`,
+          timelineClearance !== null && timelineClearance.bottom <= timelineClearance.navTop + 1,
+          `${label}: alt çubuk akışın son satırını örtüyor (${JSON.stringify(timelineClearance)}).`,
         );
       } else {
         check(layout.navPosition !== 'fixed', `${label}: masaüstü navigasyonu yanlışlıkla fixed alt bara dönüştü.`);

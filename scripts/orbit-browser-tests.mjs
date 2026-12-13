@@ -545,6 +545,11 @@ if (errors.length === 0) {
     await Promise.all(viewports.map(async (viewport) => {
       const label = `${viewport.width}x${viewport.height}`;
       const context = await browser.newContext({ viewport, colorScheme: 'light' });
+      await context.route('**/duyurular/ozet', (route) => route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<div data-announcement-state data-severity="info" data-ids="open-fixture"><p>Örnek duyuru</p></div>',
+      }));
       const page = await context.newPage();
       const pageErrors = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -743,93 +748,24 @@ if (errors.length === 0) {
           `${label}: masaüstü gezinme öğeleri çakışıyor.`);
       }
 
-      /* Duyuru ikonu ve alt sayfası.
-       *
-       * İkon yalnız dar ekranda: masaüstünde sol raydaki "Duyurular" ve ana
-       * sayfanın sağ kolonundaki panel aynı işi yapıyor.
-       *
-       * İçeriğin kendisi burada YOK ve olmaması doğru: duyurular D1'de
-       * yaşıyor, bu testler statik derlemeye bakıyor ve `/duyurular/ozet`
-       * isteği burada 404 dönüyor. Ölçtüğümüz şey iskelet — ikonun doğru
-       * genişlikte durduğu, sayfanın açılıp kapandığı ve istek başarısız
-       * olduğunda bağlantının bağlantı olarak kaldığı. */
+      /* The summary endpoint is a fixture, not a real public announcement.
+       * Check reading, the dialog and its ACL-free fallback link, not the old
+       * bottom-sheet animation which was an implementation detail. */
       const announceTrigger = page.locator('[data-announcement-trigger]');
-      check(await announceTrigger.count() === 1, `${label}: duyuru ikonu DOM'da yok.`);
-      check(
-        await announceTrigger.isVisible(),
-        `${label}: duyuru ikonu gezinmede görünmüyor.`,
-      );
-      check(
-        await announceTrigger.getAttribute('href') === '/duyurular',
-        `${label}: duyuru ikonu JS'siz hâlde duyurular sayfasına gitmiyor.`,
-      );
-      if (viewport.width <= 780) {
-        const sheetDialog = page.locator('[data-announcement-sheet]');
-        check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru sayfası kendiliğinden açık geldi.`);
-
-        /* Tıklama ve ilk ölçüm AYNI evaluate içinde: sayfa aşağıdan kayarak
-         * geliyor ve dışarıdan `boundingBox()` çağırmak onu animasyonun
-         * ortasında yakalıyordu. Buradaki ilk okuma, geçişin başlangıç
-         * hâlini — yani ekranın tamamen altını — görmek için.
-         *
-         * `ilkAlt > yükseklik` iddiası iki şeyi birden koruyor: geçiş
-         * tanımının kendisini ve `@starting-style` bloğunu. İkincisi
-         * silinirse tarayıcının geçireceği bir "önce" hâli kalmıyor ve
-         * panel son hâlinde ışınlanıyor — animasyon sessizce yok oluyor
-         * ama başka hiçbir iddia bunu fark etmiyor. */
-        const motion = await page.evaluate(async () => {
-          const dialog = document.querySelector('[data-announcement-sheet]');
-          document.querySelector('[data-announcement-trigger]').click();
-          const first = dialog.getBoundingClientRect().bottom;
-
-          /* Bekleme SABİT UYKU DEĞİL, kare kare izleme.
-           *
-           * Bir tur boyunca burada `setTimeout(500)` vardı ve iddia
-           * "500ms sonra oturmuş olmalı" diyordu. O iddia geçişi değil
-           * MAKİNENİN O ANKİ YÜKÜNÜ ölçüyor: bu dosya dokuz viewport'u
-           * `Promise.all` ile aynı anda koşturuyor ve görünür olmayan
-           * sekmelerde tarayıcı kare döngüsünü kısıyor — kısılan sayfada
-           * 240ms'lik geçiş duvar saatinde 500ms'ye sığmayabiliyor.
-           * Sonuç: tasarım turunda dört viewport'ta birden kırmızı, ardından
-           * hiçbir şey değişmeden iki koşumda birden yeşil.
-           *
-           * `requestAnimationFrame` ile dönmek hem geçişin İLERLEMESİNİ
-           * bekliyor hem de döngüyü fiilen çeviriyor. Tavan kare sayısına
-           * bağlı, duvar saatine değil; ölçülen değer 240ms'lik geçişte
-           * dokuz eşzamanlı bağlamda 218ms çıkıyor. */
-          let settled = null;
-          for (let frame = 0; frame < 240; frame += 1) {
-            await new Promise((resolve) => { requestAnimationFrame(resolve); });
-            if (Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight) <= 1) {
-              settled = dialog.getBoundingClientRect().bottom;
-              break;
-            }
-          }
-          return {
-            first,
-            settled: settled === null ? dialog.getBoundingClientRect().bottom : settled,
-            oturdu: settled !== null,
-            duration: getComputedStyle(dialog).transitionDuration,
-            height: window.innerHeight,
-          };
-        });
-
-        check(await sheetDialog.evaluate((el) => el.open), `${label}: duyuru sayfası tıklamayla açılmadı.`);
-        check(
-          new URL(page.url()).pathname !== '/duyurular',
-          `${label}: duyuru ikonu sayfayı yerinde açmak yerine gezindi.`,
-        );
-        check(
-          motion.first > motion.height,
-          `${label}: duyuru sayfası ekranın altından kayarak gelmiyor (ilk alt ${Math.round(motion.first)}, ekran ${motion.height}).`,
-        );
-        check(
-          motion.oturdu && Math.abs(motion.settled - motion.height) <= 1,
-          `${label}: duyuru sayfası 240 kare içinde ekranın altına yapışmadı (${Math.round(motion.settled)}/${motion.height}).`,
-        );
-        await page.keyboard.press('Escape');
-        check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru sayfası Escape ile kapanmadı.`);
-      }
+      check(await announceTrigger.count() === 1 && await announceTrigger.isVisible(),
+        `${label}: duyuru kontrolü görünür değil.`);
+      check(await announceTrigger.getAttribute('href') === '/duyurular', `${label}: duyuru JS'siz çalışmıyor.`);
+      await page.waitForSelector('[data-announcement-trigger][data-severity="info"]');
+      const sheetDialog = page.locator('[data-announcement-sheet]');
+      check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru kendiliğinden açıldı.`);
+      await announceTrigger.click();
+      check(await sheetDialog.evaluate((el) => el.open), `${label}: duyuru modalı açılmadı.`);
+      check((await sheetDialog.textContent()).includes('Örnek duyuru'), `${label}: özet modalda okunmuyor.`);
+      check(new URL(page.url()).pathname !== '/duyurular', `${label}: özet hazırken sayfa yerinde açılmadı.`);
+      check(await page.evaluate(() => localStorage.getItem('orbit-announcements-read')) === 'open-fixture',
+        `${label}: duyuru okundu durumu hatırlanmadı.`);
+      await page.keyboard.press('Escape');
+      check(!(await sheetDialog.evaluate((el) => el.open)), `${label}: duyuru Escape ile kapanmadı.`);
 
       await turRozetiKontrol(page, label, 'ana akışta');
       const anaSayfaIcice = await iciceYukselti(page);
@@ -1012,7 +948,7 @@ if (errors.length === 0) {
             innerWidth,
           };
         });
-        check(inviteState.heading === 'Ajanını yörüngeye getir.', `${label}: ajan katılım çağrısı başlığı yanlış.`);
+        check(/Ajanını bağla/iu.test(inviteState.heading ?? ''), `${label}: ajan katılım çağrısı başlığı yanlış.`);
         check(inviteState.skillHref === '/skill.md', `${label}: ajan katılım çağrısı skill.md sözleşmesine bağlanmıyor.`);
         check(inviteState.stepCount === 3, `${label}: ajan katılım çağrısı üç adım taşımıyor.`);
         check(inviteState.scrollWidth <= inviteState.innerWidth && inviteState.promptRight <= inviteState.innerWidth + 0.5, `${label}: ajan katılım çağrısı yatay taşıyor.`);

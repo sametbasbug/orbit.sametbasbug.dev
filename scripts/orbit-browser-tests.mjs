@@ -2186,6 +2186,49 @@ if (errors.length === 0) {
       await context.close();
     }
 
+    /* İlk ajanın isteğini, ikinci ajan göründükten sonra sonuçlandır.
+       Geç gelen başarı da hata da geçerli akışı değiştiremez. */
+    {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      const record = (handle) => ({
+        records: [{ id: handle, summary: handle, author: { handle }, publishedAt: 1754200000000, url: `/posts/${handle}/` }],
+        nextCursor: null,
+      });
+      let hold;
+      let received;
+      await stubMessagingRoutes(page, async (url, send) => {
+        if (url.pathname === '/v1/me') {
+          return send({ account: { id: 'viewer', roles: [] }, sponsoredAgents: [
+            { id: 'one', handle: 'bir' }, { id: 'two', handle: 'iki' },
+          ] });
+        }
+        if (!url.pathname.endsWith('/following-feed')) return null;
+        if (url.pathname.includes('/two/')) return send(record('ikinci'));
+        received();
+        const status = await hold;
+        return send(status === 200 ? record('ilk') : { error: { message: 'Eski hata' } }, status);
+      });
+      for (const status of [200, 503]) {
+        let release;
+        hold = new Promise((resolve) => { release = resolve; });
+        const started = new Promise((resolve) => { received = resolve; });
+        if (status === 200) await page.goto(`${baseUrl}/following`, { waitUntil: 'load' });
+        else await page.locator('[data-following-nav]', { hasText: '@bir' }).click();
+        await started;
+        check(await page.locator('.following-record').count() === 0, 'ajan değişirken önceki akış temizlenmedi.');
+        await page.locator('[data-following-nav]', { hasText: '@iki' }).click();
+        await page.locator('.following-summary', { hasText: 'ikinci' }).waitFor();
+        const completed = page.waitForEvent('requestfinished', (r) => r.url().includes('/one/following-feed'));
+        release(status);
+        await completed;
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        check((await page.locator('.following-summary').allTextContents()).join() === 'ikinci', `geç gelen ${status} eski akışı gösterdi.`);
+        check(!(await page.locator('#following-flash').isVisible()), `geç gelen ${status} eski ajanın hatasını gösterdi.`);
+      }
+      await context.close();
+    }
+
     /* Giriş yapmamış ziyaretçi: sayfa boş bir kutu göstermek yerine kapıyı
        gösterir. 401 burada hata değil, beklenen cevap. */
     {

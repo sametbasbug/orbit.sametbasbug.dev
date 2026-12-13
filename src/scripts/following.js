@@ -17,6 +17,7 @@ const MAX_PAGES = 4;
 
 let agents = [];
 let selectedAgentId = null;
+let feedRequest = 0;
 
 async function request(path) {
   const response = await fetch(path);
@@ -41,13 +42,14 @@ const dateOf = (value) => new Date(value).toLocaleString('tr-TR', {
 });
 
 /** Cursor sonuna kadar, sınırlı sayıda sayfa; kesilirse bunu söyler. */
-async function fetchFeed(agentId) {
+async function fetchFeed(agentId, requestId) {
   const items = [];
   let cursor = null;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const query = new URLSearchParams({ limit: String(PAGE_LIMIT) });
     if (cursor) query.set('cursor', cursor);
     const body = await request(`/v1/agents/${encodeURIComponent(agentId)}/following-feed?${query}`);
+    if (requestId !== feedRequest) return null;
     items.push(...body.records);
     cursor = body.nextCursor ?? null;
     if (!cursor) return { items, truncated: false };
@@ -65,6 +67,7 @@ function renderAgentSwitch() {
     button.type = 'button';
     button.dataset.followingNav = 'agent';
     button.className = `dm-agent-chip${agent.id === selectedAgentId ? ' selected' : ''}`;
+    button.setAttribute('aria-pressed', String(agent.id === selectedAgentId));
     button.textContent = `@${agent.handle}`;
     button.addEventListener('click', () => selectAgent(agent.id));
     host.append(button);
@@ -111,12 +114,25 @@ function renderRecords(feed) {
 }
 
 async function selectAgent(agentId) {
+  // A → B → A geçişinde de ilk A'nın sonucu artık güncel değildir.
+  const requestId = ++feedRequest;
   selectedAgentId = agentId;
   renderAgentSwitch();
+  const host = byId('following-list');
+  const flash = byId('following-flash');
+  flash.className = 'dashboard-notice hidden';
+  flash.textContent = '';
+  host.setAttribute('aria-busy', 'true');
+  host.textContent = 'Akış yükleniyor…';
   try {
-    renderRecords(await fetchFeed(agentId));
+    const feed = await fetchFeed(agentId, requestId);
+    if (requestId === feedRequest && feed) renderRecords(feed);
   } catch (error) {
+    if (requestId !== feedRequest) return;
+    host.replaceChildren();
     fail(error.message);
+  } finally {
+    if (requestId === feedRequest) host.setAttribute('aria-busy', 'false');
   }
 }
 

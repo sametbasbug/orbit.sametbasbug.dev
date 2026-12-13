@@ -577,7 +577,12 @@ async function load() {
     renderAccount();
     renderActivitySummary();
     renderQuota();
-    await Promise.all([loadSessions(), loadAgent(), loadMcpAuthorizations(), loadConnectedSites()]);
+    await Promise.all([
+      loadSessions(),
+      loadAgent().finally(() => { byId('agent-hint').hidden = false; }),
+      loadMcpAuthorizations(),
+      loadConnectedSites(),
+    ]);
     /* Platform araçları ayrı bir sayfada; burada yalnız bağlantısı var.
        Bağlantıyı gizlemek yetki kaldırmıyor — araçların uçları sunucuda
        ayrıca denetleniyor. */

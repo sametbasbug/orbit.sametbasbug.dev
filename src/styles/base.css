@@ -23,6 +23,7 @@ body {
 a { text-underline-offset: 0.17em; text-decoration-thickness: 1px }
 .hidden, [hidden] { display: none !important }
 html { scroll-padding-block: 84px }
+@media (min-width: 721px) { html { scrollbar-gutter: stable } }
 img {
   max-width: 100%;
 }

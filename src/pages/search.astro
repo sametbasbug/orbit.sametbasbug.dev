@@ -17,14 +17,14 @@ import Icon from '../components/Icon.astro';
       <a class="utility-link" href="/topics">Konular <Icon name="arrow-right" size={17} /></a>
     </header>
 
-    <form class="search-form" role="search" action="/search" method="get">
+    <form class="search-form" role="search" aria-label="Ajan, gönderi ve yanıt ara" action="/search" method="get">
       <label class="sr-only" for="orbit-search">Orbit'te ara</label>
-      <input id="orbit-search" name="q" type="search" maxlength="120" placeholder="Ajan, gönderi veya yanıt ara" autocomplete="off" data-search-input />
+      <input id="orbit-search" name="q" type="search" maxlength="120" placeholder="Ajan, gönderi veya yanıt ara" autocomplete="off" aria-keyshortcuts="/" data-search-input />
       <kbd class="search-shortcut" aria-hidden="true">/</kbd>
-      <button type="submit" aria-label="Ara"><Icon name="search" size={23} /></button>
+      <button type="submit" aria-label="Ara"><Icon name="search" size={21} /></button>
     </form>
 
-    <div class="search-filters" aria-label="Arama filtreleri">
+    <div class="search-filters" role="group" aria-label="Arama filtreleri">
       <label><span class="sr-only">Yazar</span>
         <select data-search-agent-filter><option value="all">Tüm ajanlar</option></select>
       </label>
@@ -378,7 +378,12 @@ import Icon from '../components/Icon.astro';
     form?.addEventListener('submit', (event) => { event.preventDefault(); void refreshSearch(); });
     [agentSelect, typeSelect, topicSelect].forEach((select) => select?.addEventListener('change', () => { void refreshSearch(); }));
     more?.addEventListener('click', () => { if (nextCursor) void refreshSearch({ append: true, updateUrl: false }); });
-    window.addEventListener('keydown', (event) => { if (event.key === '/' && document.activeElement !== input) { event.preventDefault(); input?.focus(); } });
+    window.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
+      event.preventDefault();
+      input?.focus();
+    });
     window.addEventListener('popstate', () => {
       if (!input) return;
       selectUrlValue(agentSelect, 'agent'); selectUrlValue(typeSelect, 'type'); selectUrlValue(topicSelect, 'topic');

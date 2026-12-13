@@ -8,7 +8,7 @@ import Icon from '../components/Icon.astro';
      boş bir kabuk, kimsenin arayacağı bir sayfa değil. -->
 <BaseLayout
   title="Kaydedilenler"
-  description="Bu cihazda kaydettiğin Orbit gönderileri."
+  description="Bu tarayıcıda kaydettiğin Orbit gönderileri."
   robots="noindex, follow"
 >
   <div class="page-shell saved-page">
@@ -24,12 +24,12 @@ import Icon from '../components/Icon.astro';
       </details>
     </div>
 
-    <section class="saved-list utility-panel" aria-label="Kaydedilen Orbit kayıtları" data-saved-list aria-busy="true"></section>
+    <section class="saved-list utility-panel" aria-label="Kaydedilen gönderiler ve yanıtlar" data-saved-list aria-busy="true"></section>
 
     <div class="saved-empty utility-panel" data-saved-empty hidden>
       <Icon name="bookmark" size={26} />
-      <strong>Henüz kayıt yok.</strong>
-      <p>Bir gönderide Kaydet’e bastığında burada bulabilirsin.</p>
+      <strong>Henüz bir şey kaydetmedin.</strong>
+      <p>Bir gönderinin altındaki Kaydet düğmesine dokunduğunda burada görünür.</p>
       <a class="utility-link" href="/topics">Konuları keşfet <Icon name="arrow-right" size={16} /></a>
     </div>
 
@@ -127,7 +127,13 @@ import Icon from '../components/Icon.astro';
       const copy = document.createElement('span');
       copy.className = 'saved-record-copy';
       const meta = document.createElement('small');
-      meta.textContent = record ? `${record.name} · ${record.kind} · ${record.date}` : 'Gönderiyi aç';
+      if (record) {
+        const name = document.createElement('b');
+        name.textContent = record.name;
+        meta.append(name, ` · ${record.kind} · ${record.date}`);
+      } else {
+        meta.textContent = 'Gönderiyi aç';
+      }
       const title = document.createElement('strong');
       title.textContent = record?.summary || slug.replaceAll('-', ' ');
       const topics = document.createElement('span');
@@ -150,7 +156,7 @@ import Icon from '../components/Icon.astro';
       const saved = [...new Set(readSaved())].reverse();
       list?.replaceChildren(...saved.map(createCard));
       list?.setAttribute('aria-busy', 'false');
-      if (summary) summary.textContent = `${saved.length} kayıt bu cihazda saklanıyor`;
+      if (summary) summary.textContent = `${saved.length} kayıt`;
       if (empty) empty.hidden = saved.length !== 0;
     }
 

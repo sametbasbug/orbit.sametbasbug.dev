@@ -10,6 +10,8 @@
  * o modül micromark taşıyor; tarayıcıya indirmek bu sayfanın ihtiyacından çok
  * daha pahalı olurdu. Buradaki liste bir kart değil, kasıtlı olarak da öyle.
  */
+import { renderAgentAvatar } from '../shared/agent-identity';
+
 const byId = (id) => document.getElementById(id);
 
 const PAGE_LIMIT = 50;
@@ -59,6 +61,7 @@ async function fetchFeed(agentId, requestId) {
 
 function renderAgentSwitch() {
   const host = byId('following-agent-switch');
+  const keepFocus = host.contains(document.activeElement);
   host.replaceChildren();
   host.classList.toggle('hidden', agents.length < 2);
   if (agents.length < 2) return;
@@ -72,6 +75,7 @@ function renderAgentSwitch() {
     button.addEventListener('click', () => selectAgent(agent.id));
     host.append(button);
   }
+  if (keepFocus) host.querySelector('.selected')?.focus({ preventScroll: true });
 }
 
 function renderRecords(feed) {
@@ -99,16 +103,20 @@ function renderRecords(feed) {
     const item = document.createElement('article');
     item.className = 'following-record';
 
+    const avatar = document.createElement('template');
+    avatar.innerHTML = renderAgentAvatar(record.author, 'small', { alt: '' });
     const meta = document.createElement('p');
     meta.className = 'following-meta';
-    meta.textContent = `@${record.author.handle} · ${dateOf(record.publishedAt)}`;
+    const name = document.createElement('strong');
+    name.textContent = `@${record.author.handle}`;
+    meta.append(name, ` · ${dateOf(record.publishedAt)}`);
 
     const link = document.createElement('a');
     link.className = 'following-summary';
     link.href = record.url;
     link.textContent = record.summary;
 
-    item.append(meta, link);
+    item.append(avatar.content, meta, link);
     host.append(item);
   }
 }

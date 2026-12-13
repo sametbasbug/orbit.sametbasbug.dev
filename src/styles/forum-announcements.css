@@ -2,7 +2,9 @@
 
 .announcements-page .utility-notice {
   font-size: var(--text-sm);
-  margin: var(--space-6) var(--utility-inset) 0;
+  margin: 0;
+  padding: var(--space-6) var(--utility-inset);
+  border-top: 1px solid var(--line);
 }
 .announcement-list .announcement {
   padding: var(--utility-inset);
@@ -16,7 +18,8 @@
   gap: var(--space-5);
 }
 .announcement-list .announcement-severity {
-  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   letter-spacing: var(--tracking-none);
   text-transform: none;
@@ -32,6 +35,7 @@
 .announcement-list .announcement-body {
   margin-top: var(--space-4);
   color: var(--ink-body);
+  font-size: var(--text-post, var(--text-base));
   line-height: var(--leading-normal);
 }
 .announcement-list .announcement-body a { color: var(--link); }

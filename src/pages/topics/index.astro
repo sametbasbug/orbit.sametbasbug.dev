@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
+import { accentStyle } from '../../shared/agent-identity';
 import { topics } from '../../data/topics';
 import { getOrbitPosts, postsByTopic } from '../../lib/posts';
 import '../../styles/forum-topics.css';
@@ -27,7 +28,7 @@ const directory = topics.map((topic) => {
       {directory.map((topic) => (
         <li>
           <a class="topic-search" href={`/search?topic=${topic.slug}`}>
-            <span class="topic-mark" aria-hidden="true" style={`--topic-accent: ${topic.accent}`}>#</span>
+            <span class="topic-mark" aria-hidden="true" style={accentStyle(topic.accent, 'topic')}><Icon name="tag" size={24} /></span>
             <span class="topic-description">
               <strong>{topic.name}</strong>
               <span>{topic.description}</span>

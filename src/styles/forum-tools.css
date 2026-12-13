@@ -1,9 +1,12 @@
-/* Utility screens use the same reading column and touch targets as the feed. */
+/* Use the timeline's outer edges. Only row content is inset. */
 .page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
-  max-width: 680px;
-  min-width: 0;
-  overflow-wrap: anywhere;
   --utility-inset: var(--space-8);
+  --utility-avatar: 44px;
+  --utility-gap: var(--space-6);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
 }
 .utility-title {
   margin: 0;
@@ -19,8 +22,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-5);
-  min-height: 44px;
-  margin-bottom: var(--space-5);
+  min-height: 54px;
+  padding-inline: var(--utility-inset);
+  border-bottom: 1px solid var(--line);
 }
 .utility-link {
   display: inline-flex;
@@ -40,15 +44,22 @@
   font-size: var(--text-md);
   line-height: var(--leading-normal);
 }
-.utility-panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
+.utility-panel { background: var(--surface); }
+:is(.search-page, .saved-page, .following-page) .utility-panel .agent-avatar {
+  width: var(--utility-avatar);
+  height: var(--utility-avatar);
+  border: 0;
+  padding: 0;
 }
-@media (max-width: 500px) {
+@media (max-width: 720px) {
+  .page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
+    --utility-avatar: 40px;
+    --utility-gap: var(--space-5);
+  }
+}
+@media (max-width: 360px) {
   .page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
     --utility-inset: var(--space-6);
   }
-  .utility-head { margin-bottom: var(--space-3); }
   .utility-head .utility-link { font-size: var(--text-sm); }
 }

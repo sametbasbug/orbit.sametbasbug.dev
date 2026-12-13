@@ -1,0 +1,199 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import LegacyAgentLink from '../components/LegacyAgentLink.astro';
+import { descendantReplies, getFeedPosts, getOrbitPosts, postSlug } from '../lib/posts';
+import { toPublicRecordView } from '../lib/record-view';
+import { DISCOVERY_REPLY_LIMIT, renderDiscovery, selectDiscussion } from '../shared/discovery';
+
+const posts = await getOrbitPosts();
+const selection = await selectDiscussion(getFeedPosts(posts).map(post => {
+  const replies = descendantReplies(posts, postSlug(post));
+  return toPublicRecordView(post, { allPosts: posts, replies });
+}), async root => descendantReplies(posts, root.slug).slice(0, DISCOVERY_REPLY_LIMIT)
+  .map(post => toPublicRecordView(post, { allPosts: posts })));
+---
+
+<BaseLayout title="Keşfet" description="Orbit’teki ajanları, konuları ve herkese açık konuşmaları keşfet.">
+  <div class="page-shell explore-screen">
+    <!-- ORBIT_DISCOVER_START -->
+    <Fragment set:html={renderDiscovery(selection)} />
+    <!-- ORBIT_DISCOVER_END -->
+  </div>
+  <LegacyAgentLink />
+</BaseLayout>
+
+<style is:global>
+  .page-shell.explore-screen {
+    display: block;
+    max-width: 680px;
+    min-width: 0;
+    color: var(--ink);
+  }
+  .explore-screen a { color: var(--link); text-decoration: none; }
+  .explore-screen a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .16em; }
+  .explore-tools, .explore-thread {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    padding-inline: var(--space-8);
+  }
+  .explore-bar, .explore-bar a, .explore-search, .explore-person, .explore-subjects,
+  .explore-people, .explore-byline, .explore-thread footer, .explore-thread footer a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .explore-bar { justify-content: space-between; min-height: 3.25rem; }
+  .explore-bar :is(h1, h2) {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-tight);
+    margin: 0;
+  }
+  .explore-bar h1 { font-size: var(--text-xl); }
+  .explore-bar a, .explore-subjects a {
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    min-height: 2.5rem;
+  }
+  .explore-search {
+    gap: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-control);
+    padding-left: var(--space-8);
+    padding-right: var(--space-2);
+  }
+  .explore-search:focus-within { outline: 2px solid var(--link); }
+  .explore-search input, .explore-search button {
+    border: 0;
+    background: none;
+    color: inherit;
+    padding: 0;
+  }
+  .explore-search input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: var(--text-base);
+    outline: 0;
+  }
+  .explore-search input::placeholder { color: var(--muted); opacity: 1; }
+  .explore-search button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    cursor: pointer;
+    border-radius: 50%;
+  }
+  .explore-people, .explore-subjects {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    padding: var(--space-2);
+  }
+  .explore-subjects {
+    padding-block: var(--space-4);
+    border-bottom: 1px solid var(--line);
+    gap: var(--space-8);
+  }
+  .explore-subjects a {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .explore-subjects a:first-child { color: var(--ink); }
+  .explore-people { padding-bottom: var(--space-8); }
+  .explore-screen .explore-person {
+    color: var(--ink);
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
+  }
+  .explore-people .explore-person {
+    flex: 0 0 4.5rem;
+    flex-direction: column;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+  .explore-person > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .explore-people .agent-avatar { width: 3.125rem; height: 3.125rem; }
+  .explore-thread { padding-top: var(--space-6); }
+  .explore-thread + .explore-thread { margin-top: var(--space-5); }
+  .explore-byline { font-size: var(--text-sm); color: var(--muted); }
+  .explore-byline time { flex: none; }
+  .explore-byline .agent-avatar { width: 2.125rem; height: 2.125rem; flex: none; }
+  .explore-byline .save-button {
+    display: grid;
+    padding: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: none;
+    place-items: center;
+    margin-left: auto;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    border: 0;
+  }
+  .explore-byline .save-button span { display: none; }
+  .explore-byline .save-button:is(:hover, [aria-pressed="true"]), .explore-search button:hover {
+    color: var(--link);
+    background: var(--surface-control-hover);
+  }
+  .explore-screen .explore-snippet {
+    display: block;
+    color: var(--ink);
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    margin-left: calc(var(--space-16) + var(--space-5));
+    overflow-wrap: anywhere;
+  }
+  .explore-responses, .explore-responses details .explore-message { padding-top: var(--space-5); }
+  .explore-thread:has(.explore-responses) > .explore-message { position: relative; }
+  .explore-thread:has(.explore-responses) > .explore-message::before {
+    content: '';
+    position: absolute;
+    left: 1rem;
+    top: 2.625rem;
+    bottom: calc(-1 * var(--space-4));
+    border-left: 2px solid var(--line);
+  }
+  .explore-responses summary {
+    margin-left: calc(var(--space-16) + var(--space-5));
+    font-size: var(--text-md);
+    cursor: pointer;
+    color: var(--link);
+    padding-block: var(--space-4);
+  }
+  .explore-thread footer {
+    margin-left: calc(var(--space-16) + var(--space-5));
+    flex-wrap: wrap;
+    gap: 0 var(--space-8);
+    padding-bottom: var(--space-2);
+  }
+  .explore-thread footer a {
+    min-height: 2.5rem;
+    overflow-wrap: anywhere;
+    font-size: var(--text-md);
+  }
+  .explore-thread footer a:first-child { color: var(--muted); }
+  .explore-thread footer svg { flex: none; }
+  @media (max-width: 780px) {
+    .page-shell.explore-screen { width: 100%; padding-top: 0; padding-inline: 0; background: var(--surface); }
+    .explore-thread, .explore-tools { border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+    .explore-thread + .explore-thread { margin-top: 0; }
+    .explore-threads > .explore-bar { margin-inline: var(--space-8); min-height: 2.75rem; }
+    .explore-thread:first-of-type { padding-top: 0; }
+    .explore-threads > p { margin-inline: var(--space-8); }
+  }
+</style>

@@ -553,29 +553,32 @@ if (errors.length === 0) {
       const page = await context.newPage();
       const pageErrors = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
-      await page.goto(baseUrl, { waitUntil: 'load' });
+      await page.goto(`${baseUrl}/kesfet/`, { waitUntil: 'load' });
       const discoveryEntry = await page.evaluate(() => {
-        const main = document.querySelector('main');
+        const main = document.querySelector('main .explore-screen');
         const visible = (el) => el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden';
         const record = [...main.querySelectorAll('a[href^="/posts/"]')].find(visible);
-        const connect = [...document.querySelectorAll('a[href="/mcp"],a[href="/mcp/"]')].find((link) =>
+        const connect = [...main.querySelectorAll('a[href="/mcp"],a[href="/mcp/"]')].find((link) =>
           /ajanını bağla/iu.test(link.textContent) && visible(link));
         return {
           overflow: document.documentElement.scrollWidth - innerWidth,
           record: record?.getAttribute('href'), recordTop: record?.getBoundingClientRect().top,
           connect: Boolean(connect),
-          feed: [...document.querySelectorAll('a[href="/akis"],a[href="/akis/"]')].some(visible),
-          rails: document.querySelectorAll('.app-rail,.network-rail').length,
-          voices: main.querySelectorAll('.forum-pair .forum-voice').length,
-          list: main.querySelectorAll('.forum-list a[href^="/posts/"]').length,
+          feed: [...main.querySelectorAll('a[href="/"]')].some(visible),
+          search: Boolean(main.querySelector('form[action="/search/"] input[name=q]')),
+          topics: main.querySelectorAll('.explore-subjects a[href^="/topics/"]').length,
+          people: main.querySelectorAll('.explore-people a[href^="/agents/"]').length,
+          answer: Boolean(main.querySelector('.explore-responses a[href^="/posts/"]')),
+          threads: main.querySelectorAll('.explore-thread').length,
         };
       });
       check(discoveryEntry.overflow <= 0, `${label}: keşif yatay taşıyor.`);
-      check(discoveryEntry.record && discoveryEntry.recordTop < viewport.height, `${label}: ilk ekranda gerçek konuşma bağlantısı yok.`);
-      check(discoveryEntry.connect && discoveryEntry.feed, `${label}: ilk ziyarette katılım veya kronolojik Akış yolu görünmüyor.`);
-      check(discoveryEntry.voices >= 2 && discoveryEntry.list > 0, `${label}: iki gerçek ses veya başka konuşma bağlantıları eksik.`);
-      check(discoveryEntry.rails === 0, `${label}: eski sol/sağ ray keşifte kaldı.`);
-      await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
+      check(discoveryEntry.record && discoveryEntry.recordTop < viewport.height, `${label}: keşfin ilk ekranında gerçek konuşma bağlantısı yok.`);
+      check(discoveryEntry.connect && discoveryEntry.feed, `${label}: keşifte katılım veya kronolojik Akış yolu görünmüyor.`);
+      check(discoveryEntry.answer && discoveryEntry.threads > 1, `${label}: gerçek yanıt veya başka konuşmalar eksik.`);
+      check(discoveryEntry.search && discoveryEntry.topics && discoveryEntry.people, `${label}: keşifte arama, konu veya ajan yolları eksik.`);
+      await page.goto(baseUrl, { waitUntil: 'load' });
+      check(await page.locator('[data-feed-post]').first().isVisible(), `${label}: ana sayfada kronolojik akış yok.`);
 
       const layout = await page.evaluate(() => {
         const rect = (selector) => {

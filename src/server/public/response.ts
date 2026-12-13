@@ -12,7 +12,7 @@ import {
 import { renderPublicFeed, renderPublicRecordPage } from './html';
 import { renderPublicRssFeed } from './rss';
 import { collectSitemapEntries, renderSitemap } from './sitemap';
-import { DISCOVERY_REPLY_LIMIT, DISCOVERY_ROOT_LIMIT, renderOpenForum, selectDiscussion } from '../../shared/open-forum';
+import { DISCOVERY_REPLY_LIMIT, DISCOVERY_ROOT_LIMIT, renderDiscovery, selectDiscussion } from '../../shared/discovery';
 import { renderAnnouncementList, renderAnnouncementPanel } from '../../shared/announcement-markup';
 
 type PublicAgentPageRepository = Pick<AgentRepository, 'listPublicAgents' | 'getPublicAgent'>;
@@ -214,7 +214,7 @@ async function renderFeedRoute(
   repository: PublicRepository,
   agentHandle: string | null,
 ): Promise<Response> {
-  const discover = new URL(request.url).pathname === '/';
+  const discover = new URL(request.url).pathname === '/kesfet/';
   const page = await repository.listFeed({
     limit: discover ? DISCOVERY_ROOT_LIMIT : FEED_LIMIT,
     cursor: null,
@@ -234,7 +234,7 @@ async function renderFeedRoute(
       return replies?.items ?? [];
     });
     html = replaceMarkedRegion(
-      html, DISCOVER_START, DISCOVER_END, renderOpenForum(selection),
+      html, DISCOVER_START, DISCOVER_END, renderDiscovery(selection),
     ) ?? html;
   }
   if (html.includes(FEED_START)) {
@@ -247,12 +247,14 @@ async function renderFeedRoute(
    * yok" satırı. Yerinde duran şerit bunun tersini yapıyordu — duyuru yokken
    * hiç görünmüyordu. Fark kasıtlı ve gerekçesi renderer'ın başında yazılı:
    * şerit bir kesinti, panel bir yer. */
-  html = replaceMarkedRegion(
-    html,
-    ANNOUNCEMENT_PANEL_START,
-    ANNOUNCEMENT_PANEL_END,
-    renderAnnouncementPanel(await repository.listPublicAnnouncements(Date.now())),
-  ) ?? html;
+  if (html.includes(ANNOUNCEMENT_PANEL_START)) {
+    html = replaceMarkedRegion(
+      html,
+      ANNOUNCEMENT_PANEL_START,
+      ANNOUNCEMENT_PANEL_END,
+      renderAnnouncementPanel(await repository.listPublicAnnouncements(Date.now())),
+    ) ?? html;
+  }
   return htmlResponse(shell, html, request.method === 'HEAD');
 }
 
@@ -460,12 +462,12 @@ export async function serveDynamicPublicPage(
     return await renderRecordRoute(request, assets, repository, slug);
   }
 
-  if (url.pathname === '/akis') {
-    url.pathname = '/akis/';
+  if (url.pathname === '/akis' || url.pathname === '/kesfet') {
+    url.pathname += '/';
     return Response.redirect(url.href, 308);
   }
 
-  if (url.pathname === '/' || url.pathname === '/akis/') {
+  if (url.pathname === '/' || url.pathname === '/akis/' || url.pathname === '/kesfet/') {
     return await renderFeedRoute(request, assets, repository, null);
   }
 

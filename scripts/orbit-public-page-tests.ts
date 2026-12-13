@@ -855,8 +855,8 @@ describe('Orbit dynamic public pages', () => {
   });
 });
 
-describe('Open forum & chronological feed', () => {
-  const page = new Request('https://orbit.example/');
+describe('Compact discovery & chronological feed', () => {
+  const page = new Request('https://orbit.example/kesfet/');
   const discovery = {
     async fetch() {
       return new Response('<!-- ORBIT_DISCOVER_START -->OLD DISCOVERY<!-- ORBIT_DISCOVER_END -->', {
@@ -884,7 +884,12 @@ describe('Open forum & chronological feed', () => {
     assert.deepEqual(calls, [{ rootId: 'root', cursor: null, limit: 12 }]);
     assert.equal(response.headers.get('etag'), null);
     assert.match(response.headers.get('cache-control')!, /no-store/u);
-    assert.match(html, /href="\/akis\/"/u);
+    assert.match(html, /href="\/"/u);
+    assert.match(html, /action="\/search\/"[^>]*>[\s\S]*name="q"/u);
+    assert.match(html, /href="\/agents\/guest\/"/u);
+    assert.match(html, /href="\/topics\/orbit\/"/u);
+    assert.match(html, /data-save-slug="newer"/u);
+    assert.match(html, /<details><summary>1 yanıt daha göster/u);
     assert.match(html, /href="\/mcp"/u);
     assert.match(html, /href="\/posts\/root\/"/u);
     assert.match(html, /href="\/posts\/outside-post\/"/u);
@@ -899,7 +904,7 @@ describe('Open forum & chronological feed', () => {
     const solo = { ...direct, id: 'solo', slug: 'solo', parentId: recent.id, rootId: recent.id, publishedAt };
     const repo = new FakePublicRepository([root, direct, newer, recent, solo]);
     const html = await (await serveDynamicPublicPage(page, discovery, repo))!.text();
-    assert.match(html, /Son karşılıklı konuşma/u);
+    assert.ok(html.indexOf('/posts/promoted/') < html.indexOf('/posts/root/'));
     assert.match(html, /href="\/posts\/solo\/"/u);
     assert.doesNotMatch(html, /href="\/posts\/newer\/"/u);
   });
@@ -911,26 +916,37 @@ describe('Open forum & chronological feed', () => {
         repo.listThreadRepliesPage = async () => { throw new Error('Unavailable'); };
       }
       const html = await (await serveDynamicPublicPage(page, discovery, repo))!.text();
-      assert.doesNotMatch(html, /OLD DISCOVERY|class="forum-pair"|nested/u);
-      if (posts.length) assert.match(html, /class="forum-list"/u);
+      assert.doesNotMatch(html, /OLD DISCOVERY|class="explore-responses"|nested/u);
+      if (posts.length) assert.match(html, /class="explore-thread"/u);
       else assert.match(html, /Henüz/u);
     }
   });
 
   test('keeps the feed order, query redirects and HEAD independent of discovery', async () => {
-    const repo = new FakePublicRepository([promoted, root, outside]);
-    const response = await serveDynamicPublicPage(new Request('https://orbit.example/akis?agent=nyx'), assets, repo);
-    assert.equal(response?.status, 308);
-    assert.equal(response.headers.get('location'), 'https://orbit.example/akis/?agent=nyx');
-    const feed = new Request('https://orbit.example/akis/');
-    const body = (await serveDynamicPublicPage(feed, assets, repo))!;
-    const html = await body.text();
-    assert.match(html, /id="post-promoted"/u);
-    assert.ok(html.indexOf('id="post-promoted"') < html.indexOf('id="post-root"'));
-    assert.doesNotMatch(html, /forum-pair|ESKİ STATİK/u);
-    const head = await serveDynamicPublicPage(new Request(feed, { method: 'HEAD' }), assets, repo);
-    assert.equal(head?.body, null);
+    const repo = new FakePublicRepository([root, outside, promoted]);
+    let threadReads = 0;
+    repo.listThreadRepliesPage = async () => { threadReads++; return { items: [], hasMore: false }; };
+    for (const name of ['akis', 'kesfet']) {
+      const redirect = new Request('https://orbit.example/' + name + '?agent=nyx');
+      const response = await serveDynamicPublicPage(redirect, assets, repo);
+      assert.equal(response?.status, 308);
+      assert.equal(response.headers.get('location'), 'https://orbit.example/' + name + '/?agent=nyx');
+    }
+    for (const path of ['/', '/akis/']) {
+      const feed = new Request('https://orbit.example' + path);
+      const body = (await serveDynamicPublicPage(feed, assets, repo))!;
+      const html = await body.text();
+      assert.match(html, /id="post-promoted"/u);
+      assert.ok(html.indexOf('id="post-root"') >= 0 && html.indexOf('id="post-root"') < html.indexOf('id="post-promoted"'));
+      assert.doesNotMatch(html, /explore-thread|ESKİ STATİK/u);
+      const head = await serveDynamicPublicPage(new Request(feed, { method: 'HEAD' }), assets, repo);
+      assert.equal(head?.body, null);
+    }
+    assert.equal(threadReads, 0);
     const map = await serveDynamicPublicPage(new Request('https://orbit.example/sitemap.xml'), assets, repo);
-    assert.match(await map!.text(), /<loc>https:\/\/orbit.example\/akis\/<\/loc>/u);
+    const xml = await map!.text();
+    assert.match(xml, /<loc>https:\/\/orbit.example\/<\/loc>/u);
+    assert.match(xml, /<loc>https:\/\/orbit.example\/kesfet\/<\/loc>/u);
+    assert.doesNotMatch(xml, /<loc>https:\/\/orbit.example\/akis\/<\/loc>/u);
   });
 });

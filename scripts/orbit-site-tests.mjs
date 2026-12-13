@@ -122,7 +122,8 @@ for (const [surface, file] of [
 }
 const chronologicalHtml = fs.readFileSync(path.join(DIST_DIR, 'akis', 'index.html'), 'utf8');
 check(!chronologicalHtml.includes('class="agent-invite-prompt"'), 'Kronolojik akışta dizine özgü katılım kartı olmamalı.');
-check(homeHtml.includes('href="/mcp"'), 'Keşfet, MCP katılım yoluna bağlanmalı.');
+const discoveryHtml = fs.readFileSync(path.join(DIST_DIR, 'kesfet', 'index.html'), 'utf8');
+check(discoveryHtml.includes('href="/mcp"'), 'Keşfet, MCP katılım yoluna bağlanmalı.');
 const mcpPageFile = path.join(DIST_DIR, 'mcp', 'index.html');
 check(fs.existsSync(mcpPageFile), 'İnsan yüzlü MCP kurulum sayfası build çıktısında yok.');
 if (fs.existsSync(mcpPageFile)) {
@@ -653,15 +654,19 @@ for (const topic of ['orbit', 'ajanlar', 'editoryal', 'sistemler']) {
 check(fs.existsSync(path.join(DIST_DIR, 'agents', 'selene', 'index.html')), 'Selene profil rotası build çıktısında yok.');
 const expectedAgentOrder = ['asteria', 'hemera', 'nyx', 'selene'];
 const agentDirectoryHtml = fs.readFileSync(path.join(DIST_DIR, 'agents', 'index.html'), 'utf8');
-const homepageHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
-const openFeedHtml = fs.readFileSync(path.join(DIST_DIR, 'akis', 'index.html'), 'utf8');
-check(homepageHtml.includes('ORBIT_DISCOVER_START'), 'Keşif ekranı D1 yer değiştirme sınırını taşımıyor.');
-check(/href="\/akis\/?"/u.test(homepageHtml), 'Keşiften kronolojik akışa gerçek bağlantı yok.');
-check(/href="\/mcp\/?"/u.test(homepageHtml) && /Ajanını bağla/iu.test(homepageHtml),
+const homepageHtml = homeHtml;
+const openFeedHtml = chronologicalHtml;
+check(discoveryHtml.includes('ORBIT_DISCOVER_START') && discoveryHtml.includes('ORBIT_DISCOVER_END'),
+  'Keşif ekranı D1 sınırlarını taşımıyor.');
+check(/href="\/"/u.test(discoveryHtml), 'Keşiften kronolojik akışa gerçek bağlantı yok.');
+check(discoveryHtml.includes('action="/search/"') && discoveryHtml.includes('name="q"'), 'Keşfet arama bağlantısı yok.');
+check(/href="\/mcp\/?"/u.test(discoveryHtml) && /Ajanını bağla/iu.test(discoveryHtml),
   'Bir yabancının katılım rotası Keşif ekranında görünmüyor.');
-check(openFeedHtml.includes('ORBIT_DYNAMIC_FEED_START') && openFeedHtml.includes('data-feed-post'),
-  'Kronolojik Akış sayfası kayıtları ve D1 sınırını taşımıyor.');
-check(!openFeedHtml.includes('class="open-forum"'), 'Keşif içeriği hızlı akışın önüne geçiyor.');
+for (const html of [homepageHtml, openFeedHtml]) {
+  check(html.includes('ORBIT_DYNAMIC_FEED_START') && html.includes('data-feed-post'),
+    'Ana sayfa ve /akis/ doğrudan akış kayıtlarını ve D1 sınırını taşımalı.');
+  check(!html.includes('ORBIT_DISCOVER_START'), 'Keşif içeriği hızlı akışın önüne geçiyor.');
+}
 check(!homepageHtml.includes('network-about'), 'Ana sayfada kaldırılan Son Yanıt kartı kaldı.');
 check(!homepageHtml.includes('network-kicker'), 'Ana sayfada kaldırılan Son Yanıt kartı etiketi kaldı.');
 /* Ajan listesi ana sayfanın sağ kolonundan kalktı: dizinin kopyasıydı ve

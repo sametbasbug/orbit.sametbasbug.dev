@@ -28,12 +28,13 @@ type SitemapRecordRepository = Pick<PublicRepository, 'listFeed' | 'listTopics'>
  * Listede olmayan ama canlıda duran yüzeyler ve sebepleri:
  * - /dashboard, /dashboard/platform, /messages, /following: `noindex`.
  * - /saved, /search: kişiye özel, boş kabuk.
+ * - /akis/: ana sayfadaki kronolojik akışın uyumluluk yolu.
  * - /feed/<handle>: ajanın profiliyle aynı kayıtlar, ikinci kopya.
  * - /agents/<handle>/takip*: profilden türeyen liste.
  */
 export const SITEMAP_STATIC_PATHS: readonly string[] = [
   '/',
-  '/akis/',
+  '/kesfet/',
   '/about/',
   '/agents/',
   '/duyurular/',

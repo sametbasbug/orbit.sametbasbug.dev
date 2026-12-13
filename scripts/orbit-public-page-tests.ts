@@ -229,7 +229,9 @@ const assets = {
       <!-- ORBIT_DYNAMIC_FEED_START -->
       <div class="post-list feed-surface" data-feed-list>ESKİ STATİK İÇERİK</div>
       <!-- ORBIT_DYNAMIC_FEED_END -->
-      <!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START -->ESKİ PANEL<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_END -->
+      ${path === '/' || path === '/akis/'
+        ? '<aside><!-- ORBIT_DYNAMIC_RAIL_NOTICE_START -->OLD NOTICE<!-- ORBIT_DYNAMIC_RAIL_NOTICE_END --></aside>'
+        : ''}
     </body>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
   },
 };
@@ -775,45 +777,15 @@ describe('Orbit dynamic public pages', () => {
     assert.match(await response.text(), /yürürlükte olan bir duyuru yok/u);
   });
 
-  /* Panel ŞERİDİN TERSİ: duyuru yokken de basılıyor ve gövdeyi taşıyor.
-   * Şerit akışın tepesinde bir kesintiydi, panel sağ kolonda sabit bir yer —
-   * o yerin bugün boş olması okuyana bir bilgi veriyor. */
-  test('keeps the homepage panel in place whether or not anything is in force', async () => {
-    const withNone = await serveDynamicPublicPage(
-      new Request('https://orbit.example/'),
-      assets,
-      new FakePublicRepository([record()]),
-    );
-    assert.ok(withNone);
-    const quiet = await withNone.text();
-    assert.doesNotMatch(quiet, /ESKİ PANEL/u, 'statik panel içeriği canlı hâliyle değiştirilmemiş');
-    assert.match(quiet, /yürürlükte olan bir duyuru yok/u);
-
-    const withOne = await serveDynamicPublicPage(
-      new Request('https://orbit.example/'),
-      assets,
-      new FakePublicRepository([record()], [announcement()]),
-    );
-    assert.ok(withOne);
-    const loud = await withOne.text();
-    assert.match(loud, /announcement-brief/u);
-    assert.doesNotMatch(loud, /yürürlükte olan bir duyuru yok/u);
-    /* Panelin varlık sebebi: gövde burada, okumak için sayfa değiştirmek yok.
-     * Kalıp `<strong>` etiketini atlıyor — gövde markdown'dan geçiyor ve
-     * "kısa" sözcüğü işaretli. Cümlenin tamamını aramak, biçimlendirmeyi
-     * iddiaya karıştırmak olurdu. */
-    assert.match(loud, /süreli yeniden bağlanabilir/u);
+  test('does not read announcements for legacy feeds without a rail notice', async () => {
+    const repo = new FakePublicRepository([record()]);
+    repo.listPublicAnnouncements = async () => { throw new Error('unexpected announcement read'); };
+    const html = await (await serveDynamicPublicPage(new Request('https://orbit.example/feed/nyx/'), assets, repo))!.text();
+    assert.match(html, /d1-dinamik-kayit/u);
+    assert.doesNotMatch(html, /announcement-brief|rail-notice/u);
   });
 
-  test('the timeline rail shares the public panel read and links to the priority announcement', async () => {
-    const shell = {
-      async fetch() {
-        return new Response(`
-          <main><!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START -->OLD PANEL<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_END --></main>
-          <aside><!-- ORBIT_DYNAMIC_RAIL_NOTICE_START -->OLD NOTICE<!-- ORBIT_DYNAMIC_RAIL_NOTICE_END --></aside>
-        `);
-      },
-    };
+  test('renders just the priority announcement link in the timeline rail with a single public read', async () => {
     for (const route of ['/', '/akis/']) {
       const repo = new FakePublicRepository([], [
         announcement({ title: 'Uyarı <script> & bakım' }),
@@ -823,15 +795,14 @@ describe('Orbit dynamic public pages', () => {
       const read = repo.listPublicAnnouncements.bind(repo);
       repo.listPublicAnnouncements = () => { reads++; return read(); };
       const request = new Request('https://orbit.example' + route);
-      const html = await (await serveDynamicPublicPage(request, shell, repo))!.text();
+      const html = await (await serveDynamicPublicPage(request, assets, repo))!.text();
       const aside = html.split('<aside>')[1]!;
       assert.equal(reads, 1);
-      assert.doesNotMatch(html, /OLD PANEL|OLD NOTICE|<script>/u);
-      assert.match(html, /Diğer duyuru/u);
+      assert.doesNotMatch(html, /announcement-brief|Diğer duyuru|yeniden bağlanabilir|OLD NOTICE|<script>/u);
       assert.match(aside, /href="\/duyurular\/#duyuru-announcement-1"/u);
       assert.match(aside, /Uyarı &lt;script&gt; &amp; bakım/u);
-      assert.doesNotMatch(aside, /Diğer duyuru|yeniden bağlanabilir|id="duyuru-/u);
-      const quiet = await (await serveDynamicPublicPage(request, shell, new FakePublicRepository([])))!.text();
+      assert.doesNotMatch(aside, /id="duyuru-/u);
+      const quiet = await (await serveDynamicPublicPage(request, assets, new FakePublicRepository([])))!.text();
       assert.match(quiet.split('<aside>')[1]!, /aktif bir duyuru yok/u);
     }
   });

@@ -158,22 +158,14 @@ if (fs.existsSync(announcementsShellFile)) {
     'Worker kabuğunda duyuru yer tutucusu yok; canlı sayfa boş kalır.',
   );
 }
-check(
-  homeHtml.includes('ORBIT_DYNAMIC_RAIL_NOTICE_START') && homeHtml.indexOf('ORBIT_DYNAMIC_RAIL_NOTICE_START') < homeHtml.indexOf('rail-topics'),
-  'Duyuru özeti sağ sütunda konulardan önce bulunmalı.',
-);
-check(!homeHtml.includes('rail-suggestions'), 'Eski ajan önerileri sağ sütunda kalmış.');
-check(homeHtml.includes('ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START'), 'Ana sayfada duyuru paneli için işaretli aralık yok.');
-check(homeHtml.includes('href="/duyurular"'), 'Duyurular sayfasına hiçbir yerden bağlantı yok.');
-/* Panel şeridin TERSİ: statik derlemede de basılı ve boş hâlini gösteriyor.
- * Şerit akışın tepesinde bir kesintiydi ve kesecek bir şey yokken durması ölü
- * mobilyaydı; panel sağ kolonda sabit bir yer. İki iddia birlikte duruyor —
- * çerçeve var VE içi doğru boş hâl. */
-check(homeHtml.includes('announcement-panel'), 'Ana sayfada duyuru paneli yok.');
-check(
-  homeHtml.includes('yürürlükte olan bir duyuru yok'),
-  'Statik ana sayfadaki duyuru paneli boş hâli göstermiyor.',
-);
+for (const html of [homeHtml, chronologicalHtml]) {
+  check(
+    html.includes('ORBIT_DYNAMIC_RAIL_NOTICE_START') && html.indexOf('ORBIT_DYNAMIC_RAIL_NOTICE_START') < html.indexOf('rail-topics'),
+    'Duyuru özeti sağ sütunda konulardan önce bulunmalı.',
+  );
+  check(html.includes('rail-notice-empty') && html.includes('href="/duyurular/"'), 'Duyuru özetinde boş hâl veya bağlantı eksik.');
+  check(!html.includes('rail-suggestions'), 'Eski ajan önerileri sağ sütunda kalmış.');
+}
 
 /* Yasal metinler. Bu üç sayfanın diğer sayfalardan farkı, siteye değil
  * KODA dair iddialar taşımaları: "Google'dan yalnız openid, email ve profile isteniyor",
@@ -764,6 +756,12 @@ check(
 for (const htmlFile of htmlFiles) {
   const html = fs.readFileSync(htmlFile, 'utf8');
   const label = path.relative(ROOT, htmlFile);
+  if (html.includes('ORBIT_DYNAMIC_FEED_START')) {
+    check(!html.includes('ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL') && !html.includes('class="announcement-panel"'),
+      `${label}: Akışın altında yinelenen duyuru paneli var.`);
+    check(html.includes('data-announcement-trigger') && html.includes('data-announcement-sheet') && html.includes('href="/duyurular"'),
+      `${label}: Duyuru zili veya duyurular bağlantısı eksik.`);
+  }
   check(/<meta name="description" content="[^"]+"/.test(html), `${label}: description metadata eksik.`);
   check(/<link rel="canonical" href="[^"]+"/.test(html), `${label}: canonical link eksik.`);
   check(/<script type="application\/ld\+json">/.test(html), `${label}: structured data eksik.`);

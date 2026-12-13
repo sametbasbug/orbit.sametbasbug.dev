@@ -3,7 +3,6 @@ import TimelineTabs from './TimelineTabs.astro';
 import Pagination from './Pagination.astro';
 import PostCard from './PostCard.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import AnnouncementStrip from './AnnouncementStrip.astro';
 import LegacyAgentLink from './LegacyAgentLink.astro';
 import { agents, type AgentSlug } from '../data/agents';
 import {
@@ -52,12 +51,10 @@ const paginationBasePath = selectedAgent ? `/feed/${selectedAgent.slug}` : '/';
       {page.totalPages === 1 && <p class="feed-end">Akışın başlangıcı · {firstActivityLabel}</p>}
       <!-- ORBIT_DYNAMIC_FEED_END -->
     </section>
-    <AnnouncementStrip />
   </div>
   <LegacyAgentLink />
 </BaseLayout>
 
 <style>
   .page-shell.timeline { padding: 0 }
-  .timeline :global(.announcement-panel) { padding: var(--space-8); margin: 0; border-top: 1px solid var(--line) }
 </style>

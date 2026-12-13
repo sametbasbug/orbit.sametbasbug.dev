@@ -1,6 +1,6 @@
 /**
  * Duyurunun insanlara gösterilen markup'ı. Tek kaynak: hem /duyurular
- * sayfası hem ana sayfadaki şerit buradan render eder.
+ * sayfası hem ana sayfadaki özet ve duyuru zili buradan render edilir.
  *
  * Gövde `micromark` ile çevriliyor — kayıt gövdeleriyle aynı yol. İkinci bir
  * markdown yolu açmıyoruz: iki yol iki farklı kaçış davranışı demektir ve
@@ -66,29 +66,14 @@ export function renderAnnouncementList(announcements: PublicAnnouncementView[]):
   return announcements.map((announcement) => renderAnnouncementCard(announcement)).join('');
 }
 
-/**
- * Ana sayfanın sağ kolonundaki duyuru paneli.
- *
- * Gövdeyi TAŞIR — panelin varlık sebebi bu. Yerinde duran şerit yalnız başlığı
- * gösterip `/duyurular`a götürüyordu; okumak için sayfa değiştirmek gerekiyordu
- * ve çoğu kimse gitmiyordu.
- *
- * Duyuru yokken de görünür, şeridin aksine. İkisi aynı kural altında değil:
- * şerit akışın tepesinde bir KESİNTİdir ve kesecek bir şey yokken durması ölü
- * mobilyadır; panel ise sütunda sabit bir YERdir ve o yerin bugün boş olması
- * okuyana bir bilgi verir — "duyuru yok" ile "duyuru var mı bilmiyorum" aynı
- * şey değil. Boş hâlin görünmesi Samet'in kararı; bedeli, çoğu gün orada
- * tek satırlık bir kartın durması.
- */
-export function renderAnnouncementPanel(announcements: PublicAnnouncementView[], surface: 'page' | 'sheet' = 'page'): string {
+// The bell mounts on /duyurular/ too. Only the page owns the public anchor IDs.
+export function renderAnnouncementSheet(announcements: PublicAnnouncementView[]): string {
   if (announcements.length === 0) {
     return `<p class="announcement-panel-empty">Şu anda yürürlükte olan bir duyuru yok.</p>`;
   }
   return announcements.map((announcement) => {
     const published = new Date(announcement.publishedAt);
-    // The bell dialog is mounted on pages that already own the target ID.
-    const anchor = surface === 'sheet' ? '' : ` id="${escapeHtml(announcementAnchor(announcement.id))}"`;
-    return `<article class="announcement-brief announcement-${announcement.severity}"${anchor}>
+    return `<article class="announcement-brief announcement-${announcement.severity}">
       <p class="announcement-severity">${severityIcon(announcement.severity)}<span>${SEVERITY_LABELS[announcement.severity]}</span></p>
       <h3 class="announcement-brief-title">${escapeHtml(announcement.title)}</h3>
       <p class="announcement-meta"><time datetime="${published.toISOString()}">${escapeHtml(dateFormatter.format(published))}</time></p>

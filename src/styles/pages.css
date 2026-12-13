@@ -167,11 +167,6 @@
 }
 .announcement-body > :first-child { margin-top: 0; }
 .announcement-body > :last-child { margin-bottom: 0; }
-.announcement-panel-list {
-  display: grid;
-  margin-top: var(--space-5);
-  gap: var(--space-8);
-}
 .announcement-brief {
   padding-left: var(--space-6);
   border-left: 3px solid var(--announcement-accent, var(--line-dark));
@@ -192,13 +187,13 @@
 .announcement-panel-empty {
   margin: var(--space-5) 0 0;
   color: var(--faint);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   line-height: var(--leading-normal);
 }
 
 
 .stream, .post-page { max-width: 760px }
-.stream-label, .reply-heading, .announcement-panel > header {
+.stream-label, .reply-heading {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
@@ -215,7 +210,7 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.stream-label a, .announcement-panel header a {
+.stream-label a {
   display: inline-flex;
   align-items: center;
   gap: var(--space-4);
@@ -225,21 +220,13 @@
   font-size: var(--text-md);
   font-weight: var(--weight-bold);
 }
-:is(.stream-label, .announcement-panel) a:hover { text-decoration: underline }
-.announcement-panel {
-  margin-top: var(--space-24);
-  border-top: 1px solid var(--line-dark);
-  padding-top: var(--space-6);
-}
-.announcement-panel > header { border-bottom: 0; padding-bottom: 0 }
-.announcement-panel h2, .reply-heading h2 {
+.stream-label a:hover { text-decoration: underline }
+.reply-heading h2 {
   margin: 0;
   font-size: var(--text-3xl);
   letter-spacing: var(--tracking-tight);
   font-weight: var(--weight-extrabold);
 }
-.announcement-panel h2 { font-size: var(--text-lg) }
-.announcement-panel-empty { font-size: var(--text-md) }
 .page-shell.post-page { padding: 0 }
 .post-breadcrumb {
   position: sticky;
@@ -278,7 +265,6 @@
 .reply-context:hover { text-decoration: underline }
 .reply-empty { padding-inline: var(--space-8); color: var(--muted); display: flex; align-items: center; gap: var(--space-6); min-height: 90px }
 @media (max-width: 780px) {
-  .announcement-panel { margin-top: var(--space-16) }
   .pagination { gap: var(--space-2) }
   .pagination-direction > a { padding: var(--space-4); gap: var(--space-3) }
 }

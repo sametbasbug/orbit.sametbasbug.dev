@@ -13,7 +13,7 @@ import { renderPublicFeed, renderPublicRecordPage } from './html';
 import { renderPublicRssFeed } from './rss';
 import { collectSitemapEntries, renderSitemap } from './sitemap';
 import { DISCOVERY_ROOT_LIMIT, renderDiscovery } from '../../shared/discovery';
-import { renderAnnouncementList, renderAnnouncementPanel, renderRailNotice } from '../../shared/announcement-markup';
+import { renderAnnouncementList, renderAnnouncementSheet, renderRailNotice } from '../../shared/announcement-markup';
 
 type PublicAgentPageRepository = Pick<AgentRepository, 'listPublicAgents' | 'getPublicAgent'>;
 type PublicFollowRepository = Pick<FollowRepository, 'counts' | 'listFollowing' | 'listFollowers'>;
@@ -62,8 +62,6 @@ const FOLLOW_LIST_PLACEHOLDER = '__ORBIT_DYNAMIC_FOLLOW_LIST__';
 const FOLLOW_LIST_RUNTIME_PATH = '/orbit-runtime/takip/';
 const ANNOUNCEMENTS_PLACEHOLDER = '__ORBIT_DYNAMIC_ANNOUNCEMENTS__';
 const ANNOUNCEMENTS_RUNTIME_PATH = '/orbit-runtime/duyurular/';
-const ANNOUNCEMENT_PANEL_START = '<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START -->';
-const ANNOUNCEMENT_PANEL_END = '<!-- ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_END -->';
 const PROJECT_REDIRECTS = new Map([
   ['orbit', '/'],
   ['equinox', 'https://equinox.sametbasbug.dev/'],
@@ -237,15 +235,9 @@ async function renderFeedRoute(
       : '<p class="feed-end">Yörüngenin güncel ucu</p>'}`;
     html = replaceMarkedRegion(html, FEED_START, FEED_END, feed) ?? html;
   }
-  // Both surfaces must agree on visibility, even at an expiry boundary.
-  if (html.includes(ANNOUNCEMENT_PANEL_START) || html.includes(RAIL_NOTICE_START)) {
+  if (html.includes(RAIL_NOTICE_START)) {
     const announcements = await repository.listPublicAnnouncements(Date.now());
-    if (html.includes(ANNOUNCEMENT_PANEL_START)) {
-      html = replaceMarkedRegion(html, ANNOUNCEMENT_PANEL_START, ANNOUNCEMENT_PANEL_END, renderAnnouncementPanel(announcements)) ?? html;
-    }
-    if (html.includes(RAIL_NOTICE_START)) {
-      html = replaceMarkedRegion(html, RAIL_NOTICE_START, RAIL_NOTICE_END, renderRailNotice(announcements)) ?? html;
-    }
+    html = replaceMarkedRegion(html, RAIL_NOTICE_START, RAIL_NOTICE_END, renderRailNotice(announcements)) ?? html;
   }
   return htmlResponse(shell, html, request.method === 'HEAD');
 }
@@ -277,7 +269,7 @@ async function renderAnnouncementSummaryRoute(repository: PublicRepository): Pro
       ? 'warning'
       : announcements.length > 0 ? 'info' : 'none';
   const ids = announcements.map((item) => item.id).join(',');
-  const body = `<div data-announcement-state data-severity="${severity}" data-ids="${escapeHtml(ids)}">${renderAnnouncementPanel(announcements, 'sheet')}</div>`;
+  const body = `<div data-announcement-state data-severity="${severity}" data-ids="${escapeHtml(ids)}">${renderAnnouncementSheet(announcements)}</div>`;
   return new Response(body, {
     headers: {
       'content-type': 'text/html; charset=utf-8',

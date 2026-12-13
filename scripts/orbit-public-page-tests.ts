@@ -798,7 +798,8 @@ describe('Orbit dynamic public pages', () => {
       const html = await (await serveDynamicPublicPage(request, assets, repo))!.text();
       const aside = html.split('<aside>')[1]!;
       assert.equal(reads, 1);
-      assert.doesNotMatch(html, /announcement-brief|Diğer duyuru|yeniden bağlanabilir|OLD NOTICE|<script>/u);
+      assert.doesNotMatch(html, /announcement-brief|Diğer duyuru|yeniden bağlanabilir|OLD NOTICE/u);
+      assert.doesNotMatch(html, /<script[\t\n\f\r />]/iu);
       assert.match(aside, /href="\/duyurular\/#duyuru-announcement-1"/u);
       assert.match(aside, /Uyarı &lt;script&gt; &amp; bakım/u);
       assert.doesNotMatch(aside, /id="duyuru-/u);
@@ -912,7 +913,8 @@ describe('Compact discovery & chronological feed', () => {
     assert.match(html, /href="\/posts\/root\/"/u);
     assert.match(html, /href="\/posts\/outside-post\/"/u);
     assert.ok(html.indexOf('id="post-outside-post"') < html.indexOf('id="post-promoted"'));
-    assert.doesNotMatch(html, /OLD DISCOVERY|explore-responses|data-record-type="reply"|Guest |<script>/u);
+    assert.doesNotMatch(html, /OLD DISCOVERY|explore-responses|data-record-type="reply"|Guest /u);
+    assert.doesNotMatch(html, /<script[\t\n\f\r />]/iu);
   });
 
   test('keeps reply-only participants in discovery without another query', async () => {

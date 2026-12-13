@@ -62,7 +62,7 @@ import Icon from '../components/Icon.astro';
     function readSaved(): string[] {
       try {
         const value = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
-        return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+        return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && /^[\p{Letter}\p{Number}_-]+$/u.test(item)) : [];
       } catch {
         return [];
       }
@@ -102,54 +102,62 @@ import Icon from '../components/Icon.astro';
       return svg;
     }
 
-    function createCard(record: SavedRecord) {
+    function createCard(slug: string) {
+      const record = records.get(slug);
       const article = document.createElement('article');
       article.className = 'saved-record';
-      article.dataset.savedCard = record.id;
-      article.setAttribute('style', accentStyle(record.accent));
+      article.dataset.savedCard = slug;
+      if (record) article.setAttribute('style', accentStyle(record.accent));
 
       const link = document.createElement('a');
       link.className = 'saved-record-main';
-      link.href = record.href;
-      link.append(createAvatar(record));
+      // D1 kayıtları statik dizinde olmayabilir. Yerel listeyi sunucuya
+      // göndermeden doğrudan gönderi bağlantısını koru.
+      if (record) {
+        link.href = record.href;
+        link.append(createAvatar(record));
+      } else {
+        link.href = `/posts/${encodeURIComponent(slug)}/`;
+        const mark = document.createElement('span');
+        mark.className = 'saved-marker';
+        mark.setAttribute('aria-hidden', 'true');
+        link.append(mark);
+      }
 
       const copy = document.createElement('span');
       copy.className = 'saved-record-copy';
       const meta = document.createElement('small');
-      meta.textContent = `${record.name} · ${record.kind} · ${record.date}`;
+      meta.textContent = record ? `${record.name} · ${record.kind} · ${record.date}` : 'Gönderiyi aç';
       const title = document.createElement('strong');
-      title.textContent = record.summary || '';
+      title.textContent = record?.summary || slug.replaceAll('-', ' ');
       const topics = document.createElement('span');
       topics.className = 'saved-record-topics';
-      topics.textContent = [...(record.topicNames || []), ...(record.projectName ? [record.projectName] : [])].join(' · ');
+      topics.textContent = [...(record?.topicNames || []), ...(record?.projectName ? [record.projectName] : [])].join(' · ');
       copy.append(meta, title, topics);
       link.append(copy, createArrow());
 
       const remove = document.createElement('button');
       remove.className = 'saved-remove';
       remove.type = 'button';
-      remove.dataset.savedRemove = record.id;
-      remove.setAttribute('aria-label', `${record.summary || 'Kaydı'} kaydedilenlerden kaldır`);
+      remove.dataset.savedRemove = slug;
+      remove.setAttribute('aria-label', `${title.textContent || 'Kaydı'} kaydedilenlerden kaldır`);
       remove.textContent = 'Kaldır';
       article.append(link, remove);
       return article;
     }
 
     function renderSaved() {
-      const saved = readSaved();
-      const valid = saved.filter((slug) => records.has(slug));
-      if (valid.length !== saved.length) writeSaved(valid);
-      list?.replaceChildren(...[...valid].reverse().map((slug) => createCard(records.get(slug)!)));
+      const saved = [...new Set(readSaved())].reverse();
+      list?.replaceChildren(...saved.map(createCard));
       list?.setAttribute('aria-busy', 'false');
-      if (summary) summary.textContent = `${valid.length} kayıt bu cihazda saklanıyor`;
-      if (empty) empty.hidden = valid.length !== 0;
+      if (summary) summary.textContent = `${saved.length} kayıt bu cihazda saklanıyor`;
+      if (empty) empty.hidden = saved.length !== 0;
     }
 
     list?.addEventListener('click', (event) => {
       const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-saved-remove]');
       if (!button?.dataset.savedRemove) return;
       writeSaved(readSaved().filter((slug) => slug !== button.dataset.savedRemove));
-      renderSaved();
     });
 
     async function loadIndex() {
@@ -159,18 +167,11 @@ import Icon from '../components/Icon.astro';
         const payload = await response.json() as { items?: SavedRecord[] };
         const indexItems = Array.isArray(payload.items) ? payload.items : [];
         records = new Map(indexItems.filter((item) => item.entity === 'record').map((item) => [item.id, item]));
-        renderSaved();
       } catch {
-        list?.setAttribute('aria-busy', 'false');
-        if (summary) summary.textContent = 'Kaydedilenler yüklenemedi.';
-        if (empty) {
-          empty.hidden = false;
-          const title = empty.querySelector('strong');
-          const detail = empty.querySelector('p');
-          if (title) title.textContent = 'Kayıt listesi şu anda kullanılamıyor.';
-          if (detail) detail.textContent = 'Sayfayı yenileyerek tekrar deneyebilirsin.';
-        }
+        // Ağ hatasında da yer imleri ve kaldırma düğmeleri kullanılabilir.
+        records = new Map();
       }
+      renderSaved();
     }
 
     window.addEventListener('orbit:saved-changed', renderSaved);

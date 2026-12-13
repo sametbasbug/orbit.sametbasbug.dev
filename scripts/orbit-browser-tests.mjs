@@ -1359,6 +1359,20 @@ if (errors.length === 0) {
         await page.locator('[data-saved-card]:visible [data-saved-remove]').click();
         check(await page.locator('[data-saved-empty]').isVisible(), `${label}: kayıt kaldırılınca boş durum görünmedi.`);
 
+        // D1'deki yeni gönderiler statik dizinde yok. Listeleme bu adresleri
+        // silmemeli; yalnız kullanıcının seçtiği kayıt kaldırılmalı.
+        const liveSlug = 'd1-yeni-kayit';
+        await page.evaluate((slugs) => localStorage.setItem('orbit-saved-posts', JSON.stringify(slugs)), [savedSlug, liveSlug]);
+        await page.reload({ waitUntil: 'load' });
+        await page.waitForSelector('[data-saved-list][aria-busy="false"]');
+        const liveCard = page.locator(`[data-saved-card="${liveSlug}"]`);
+        check(await liveCard.count() === 1 && await liveCard.locator('a').getAttribute('href') === `/posts/${liveSlug}/`, `${label}: canlı gönderinin bağlantısı kayıtlarda korunmadı.`);
+        check(await page.evaluate((slug) => JSON.parse(localStorage.getItem('orbit-saved-posts')).includes(slug), liveSlug), `${label}: yerel dizinde olmayan kayıt okuma sırasında silindi.`);
+        if (await liveCard.count()) await liveCard.locator('[data-saved-remove]').click();
+        check(await page.evaluate((slug) => localStorage.getItem('orbit-saved-posts') === JSON.stringify([slug]), savedSlug), `${label}: tek kayıt kaldırılırken diğer yer imleri de değişti.`);
+        await page.locator('[data-saved-remove]').first().click();
+
+
         if (viewport.width === 1440) {
           await page.goto(`${baseUrl}/akis/`, { waitUntil: 'load' });
           const firstCard = page.locator('[data-feed-post]').first();

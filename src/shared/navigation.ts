@@ -29,7 +29,6 @@ export const MOBILE_NAVIGATION: readonly NavigationLink[] = [
 
 export const MOBILE_MORE_NAVIGATION: readonly NavigationLink[] = [
   ...NAVIGATION.filter((link) => !link.primary && link.href !== '/duyurular'),
-  { href: '/following', label: 'Takip akışı', icon: 'agents' },
   { href: '/messages', label: 'Mesajlar', icon: 'reply' },
   ...ACCOUNT_NAVIGATION.filter((link) => !link.primary),
   { href: 'https://equinox.sametbasbug.dev', label: 'Equinox ağı', icon: 'external', external: true },

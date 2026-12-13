@@ -767,8 +767,10 @@ if (errors.length === 0) {
           const box = a.getBoundingClientRect();
           return { href: a.getAttribute('href'), visible: a.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) };
         }));
-      check(drawerLinks.every((a) => a.visible) && drawerLinks.some((a) => a.href === '/about')
-        && drawerLinks.some((a) => a.href === '/following'), `${label}: ek menüde kullanılmayan ya da erişilemeyen bağlantı var.`);
+      check(drawerLinks.every((a) => a.visible) && drawerLinks.some((a) => a.href === '/about'),
+        `${label}: ek menüde erişilemeyen bağlantı var.`);
+      check(await page.locator('.nav-more-sheet a[href="/following"], .nav-more-sheet a[href="/following/"]').count() === 0,
+        `${label}: Takip sekmesi Diğer menüsünde yineleniyor.`);
       if (viewport.width <= 720) {
         for (const href of ['/messages','/saved','/mcp']) {
           check(drawerLinks.some((a) => a.href === href), `${label}: ek menüde ${href} bağlantısı yok.`);
@@ -777,6 +779,10 @@ if (errors.length === 0) {
       await page.keyboard.press('Escape');
       check(await navMore.evaluate((el) => document.activeElement === el && !el.parentElement.open),
         `${label}: ek menü Escape ile kapanıp odağı getirmedi.`);
+
+      const followingTab = page.locator('.timeline-top a[href="/following"]');
+      check(await followingTab.isVisible() && await followingTab.innerText() === 'Takip',
+        `${label}: Takip sekmesine ana akıştan erişilemiyor.`);
 
       /* The summary endpoint is a fixture, not a real public announcement.
        * Check reading, the dialog and its ACL-free fallback link, not the old

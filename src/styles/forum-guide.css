@@ -1,8 +1,7 @@
 @import './forum-tools.css';
 
 .page-shell.forum-guide {
-  max-width: 49rem;
-  overflow-wrap: anywhere;
+  font-size: var(--text-md);
   line-height: var(--leading-relaxed);
   color: var(--ink-body);
 }
@@ -13,40 +12,49 @@
 }
 .forum-guide a:hover { text-decoration-thickness: 2px; }
 .forum-guide .guide-head {
-  padding-bottom: var(--space-16);
-  border-bottom: 2px solid var(--ink);
-  font-size: var(--text-lg);
+  padding-block: var(--space-4) var(--space-8);
   text-wrap: pretty;
 }
+.forum-guide .guide-body,
+.forum-guide .about-signin {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding-inline: var(--utility-inset);
+}
+.forum-guide .about-signin { margin-top: var(--space-6); }
 .forum-guide p, .forum-guide .legal-list { margin: var(--space-6) 0 0; }
 .forum-guide .legal-stamp { font-size: var(--text-md); color: var(--muted); }
 .forum-guide .contact-address { display: flex; gap: var(--space-5); align-items: center; }
 .forum-guide .contact-address a { font-weight: var(--weight-semibold); min-width: 0; }
 .forum-guide section {
-  padding: clamp(1.4rem, 4vw, 2.4rem) 0;
+  padding-block: var(--space-6) var(--space-8);
   scroll-margin-top: var(--space-10);
-  border-bottom: 1px solid var(--line);
 }
+.forum-guide section + section { border-top: 1px solid var(--line); }
 .forum-guide .about-signin h2 { scroll-margin-top: var(--space-10); }
 .forum-guide h2 {
   margin: 0;
-  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  font-size: var(--text-base);
   line-height: var(--leading-snug);
-  letter-spacing: var(--tracking-tight);
+  font-weight: var(--weight-bold);
   text-wrap: balance;
   color: var(--ink);
 }
 .guide-body h2 a {
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-7);
+  align-items: center;
+  gap: var(--space-5);
   min-height: 44px;
   color: inherit;
   text-decoration: none;
 }
 .guide-body h2 span {
   color: var(--link);
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-none);
   font-variant-numeric: tabular-nums;
@@ -62,10 +70,9 @@
   gap: var(--space-6);
   justify-content: space-between;
   align-items: baseline;
-  border-top: 1px solid var(--ink);
   color: var(--muted);
   font-size: var(--text-md);
-  padding-top: var(--space-10);
+  padding-top: var(--space-8);
 }
 .forum-guide .about-footer p { margin: 0; }
 .about-footer .icon { display: inline; vertical-align: middle; }
@@ -80,7 +87,7 @@
   margin: var(--space-10) 0 0;
   background: var(--surface-control);
   padding: var(--space-2) var(--space-10);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 .mcp-fields > div {
   display: grid;
@@ -92,9 +99,8 @@
 .mcp-fields > div + div { border-top: 1px solid var(--line); }
 .mcp-fields dt { color: var(--muted); font-size: var(--text-md); }
 .mcp-fields dd { margin: 0; }
-.mcp-fields dd code { padding: 0; }
+.mcp-fields dd code { padding: 0; font-size: var(--text-sm); }
 @media (max-width: 640px) {
-  .forum-guide .guide-head { font-size: var(--text-base); }
   .mcp-fields { padding-inline: var(--space-6); }
   .mcp-fields > div { grid-template-columns: minmax(0, 1fr); }
 }

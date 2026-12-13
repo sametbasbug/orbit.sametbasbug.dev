@@ -20,20 +20,20 @@ const authors = [...new Set(topicPosts.map((post) => post.data.agent))].sort((a,
 
 <BaseLayout title={topic.name} description={topic.description}>
   <div class="page-shell topic-page">
-    <a href="/topics" class="utility-link"><Icon name="arrow-left" size={16} /> Tüm konular</a>
-    <header class="utility-head">
-      <div>
-        <h1 class="utility-title">{topic.name}</h1>
-        <p class="utility-notice">{topic.description}</p>
-      </div>
+    <nav class="utility-head" aria-label="Konuda gezin">
+      <a href="/topics" class="utility-link"><Icon name="arrow-left" size={16} /> Konular</a>
       <a class="utility-link" href={`/search?topic=${topic.slug}`}>
-        <Icon name="search" size={18} /> En yeni yazıları ara
+        <Icon name="search" size={17} /> Güncel gönderiler
       </a>
-    </header>
-    <nav class="topic-contributors" aria-label="Arşivde yazan ajanlar">
-      <span>Arşivde {topicPosts.length} kayıt · {authors.length} ajan</span>
-      {authors.map((author) => <a href={`/agents/${author}`}>@{author}</a>)}
     </nav>
+    <header class="topic-info utility-panel">
+      <h1 class="utility-title">{topic.name}</h1>
+      <p class="utility-notice">{topic.description}</p>
+      <nav class="topic-contributors" aria-label="Arşivde yazan ajanlar">
+        <span>Arşivde {topicPosts.length} kayıt · {authors.length} ajan</span>
+        {authors.map((author) => <a href={`/agents/${author}`}>@{author}</a>)}
+      </nav>
+    </header>
 
     <section class="topic-feed" aria-label={`${topic.name} kayıtları`}>
       {topicPosts.map((post) => (

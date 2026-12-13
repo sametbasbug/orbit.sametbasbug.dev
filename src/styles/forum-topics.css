@@ -1,107 +1,81 @@
 @import './forum-tools.css';
 
-.topics-page {
-  --total-width: 13rem;
-  --action-width: 10rem;
-}
-.forum-topic-labels, .forum-topics > li, .topic-archive {
-  display: grid;
-  align-items: center;
-  min-width: 0;
-}
-.forum-topic-labels {
-  grid-template-columns: minmax(0, 1fr) var(--total-width) var(--action-width);
-  padding-bottom: var(--space-5);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-.forum-topic-labels :last-child { text-align: end; }
-.forum-topics {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 2px solid var(--ink);
-}
+.forum-topics { --topic-mark-size: 42px; list-style: none; margin: 0; padding: 0; }
 .forum-topics > li {
-  grid-template-columns: minmax(0, 1fr) var(--action-width);
-  border-bottom: 1px solid var(--line);
-}
-.forum-topics .utility-link { justify-self: end; }
-.topic-archive {
-  grid-template-columns: minmax(0, 1fr) var(--total-width);
-  text-decoration: none;
-  color: var(--ink);
-  padding: clamp(1.25rem, 3.2vw, 2.7rem) 0;
-}
-.topic-description { display: grid; gap: var(--space-3); padding-right: var(--space-12); }
-.topic-description strong {
-  position: relative;
-  font-size: clamp(1.5rem, 3.6vw, 2.85rem);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tighter);
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-.topic-description strong::before {
-  content: '#';
-  margin-right: var(--space-3);
-  color: var(--signal, var(--link));
-}
-.topic-description > span {
-  color: var(--muted);
-  font-size: var(--text-md);
-  line-height: var(--leading-normal);
-}
-.topic-count {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: var(--space-2) var(--utility-inset);
+  gap: var(--space-6);
+}
+.forum-topics > li + li { border-top: 1px solid var(--line); }
+.forum-topics a { text-decoration: none; }
+.topic-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  padding-block: var(--space-6);
+}
+.topic-mark {
+  display: grid;
+  place-items: center;
+  width: var(--topic-mark-size);
+  height: var(--topic-mark-size);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--topic-accent) 14%, var(--surface));
+  color: color-mix(in srgb, var(--topic-accent) 66%, var(--ink));
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-extrabold);
+}
+.topic-description { display: grid; gap: var(--space-2); line-height: var(--leading-snug); }
+.topic-description strong { font-weight: var(--weight-semibold); }
+.topic-description > span { font-size: var(--text-md); color: var(--muted); }
+.topic-archive {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  min-height: 56px;
+  gap: var(--space-2);
   font-size: var(--text-md);
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-.topic-mobile-label { display: none; }
-.topic-count b { color: var(--ink); font-size: var(--text-lg); }
-.topic-archive:is(:hover,:focus-visible) strong,
-.topic-contributors a:is(:hover,:focus-visible) { color: var(--link); }
+.topic-archive > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--link);
+  font-weight: var(--weight-semibold);
+}
+.topic-archive small { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.topic-archive:is(:hover, :focus-visible) > span:first-child { text-decoration: underline; }
+.topic-search:is(:hover, :focus-visible) strong, .topic-contributors a:is(:hover, :focus-visible) { color: var(--link); }
+.topic-search:is(:hover, :focus-visible) .topic-mark { background: color-mix(in srgb, var(--topic-accent) 24%, var(--surface)); }
+.topic-info { padding: var(--utility-inset) var(--utility-inset) var(--space-2); margin-bottom: var(--space-6); }
 .topic-contributors {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0 var(--space-8);
+  gap: 0 var(--space-6);
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: var(--text-md);
-  padding: var(--space-3) 0;
-  margin-bottom: var(--space-8);
-  border-block: 1px solid var(--line);
+  font-size: var(--text-sm);
 }
 .topic-contributors > span { margin-right: auto; }
 .topic-contributors a {
-  color: var(--ink);
-  text-decoration: none;
-  font-weight: var(--weight-semibold);
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
 }
-.topic-feed { display: grid; gap: var(--space-8); margin-inline: auto; max-width: 52rem; }
-.topic-page > .utility-link { margin-bottom: var(--space-6); }
-@media (max-width: 880px) {
-  .topics-page { --total-width: 9rem; --action-width: 8.5rem; }
-}
-@media (max-width: 700px) {
-  .forum-topic-labels { display: none; }
-  .forum-topics > li { display: block; position: relative; }
-  .forum-topics .utility-link { position: absolute; bottom: var(--space-2); right: 0; }
-  .topic-archive { grid-template-columns: 1fr; gap: var(--space-5); padding: var(--space-10) 0 var(--space-2); }
-  .topic-description { padding: 0; }
-  .topic-mobile-label { display: inline; }
-  .topic-count { min-height: 44px; grid-template-columns: repeat(3, auto); justify-content: start; align-items: center; gap: var(--space-4); font-size: var(--text-sm); }
-  .topic-count b { font-size: var(--text-md); }
-  .topic-contributors > span { width: 100%; padding-top: var(--space-4); }
-}
-@media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  .topic-description strong { transition: transform .16s ease; }
-  .topic-archive:hover strong { transform: translateX(var(--space-3)); }
+.topic-feed { display: grid; min-width: 0; }
+@media (max-width: 560px) {
+  .forum-topics > li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .topic-search { padding-block: var(--space-5) 0; align-items: start; }
+  .topic-archive { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 44px; margin-left: calc(var(--topic-mark-size) + var(--space-6)); }
+  .topic-archive small { order: -1; }
+  .topic-contributors > span { width: 100%; padding-top: var(--space-5); }
 }

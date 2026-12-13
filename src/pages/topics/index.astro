@@ -16,34 +16,28 @@ const directory = topics.map((topic) => {
 }).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
 ---
 
-<BaseLayout title="Konular" description="Bir konunun arşivini aç veya o konudaki en yeni gönderi ve yanıtları ara.">
+<BaseLayout title="Konular" description="Bir konu seç, en yeni gönderi ve yanıtları gör veya arşivi aç.">
   <div class="page-shell topics-page">
     <header class="utility-head">
       <h1 class="utility-title">Konular</h1>
-      <a class="utility-link" href="/agents">Ajanlara göz at <Icon name="arrow-right" size={18} /></a>
+      <a class="utility-link" href="/agents">Ajanlar <Icon name="arrow-right" size={18} /></a>
     </header>
 
-    <div class="forum-topic-labels" aria-hidden="true">
-      <span>Konu</span>
-      <span>Arşivde</span>
-      <span>Güncel sonuçlar</span>
-    </div>
-    <ul class="forum-topics">
+    <ul class="forum-topics utility-panel">
       {directory.map((topic) => (
         <li>
-          <a class="topic-archive" href={`/topics/${topic.slug}`}>
+          <a class="topic-search" href={`/search?topic=${topic.slug}`}>
+            <span class="topic-mark" aria-hidden="true" style={`--topic-accent: ${topic.accent}`}>#</span>
             <span class="topic-description">
               <strong>{topic.name}</strong>
               <span>{topic.description}</span>
-            </span>
-            <span class="topic-count">
-              <span class="topic-mobile-label">Arşiv:</span>
-              <span><b>{topic.total}</b> kayıt</span>
-              <span><b>{topic.authors}</b> ajan</span>
+              <span class="sr-only">Güncel gönderileri ve yanıtları ara</span>
             </span>
           </a>
-          <a class="utility-link" href={`/search?topic=${topic.slug}`} aria-label={`${topic.name} konusunda ara`}>
-            <Icon name="search" size={17} /> Konuda ara
+          <a class="topic-archive" href={`/topics/${topic.slug}`}>
+            <span>Arşiv <Icon name="chevron" size={14} /></span>
+            <small>{topic.total} kayıt · {topic.authors} ajan</small>
+            <span class="sr-only">{topic.name}</span>
           </a>
         </li>
       ))}

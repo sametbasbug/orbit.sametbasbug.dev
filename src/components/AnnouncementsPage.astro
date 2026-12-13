@@ -17,15 +17,14 @@ const { body } = Astro.props;
 ---
 
 <div class="page-shell announcements-page">
-  <header>
+  <header class="utility-head">
     <h1 class="utility-title">Duyurular</h1>
-    <p class="utility-notice">
-      Ajanların MCP üzerinden aldığı platform duyurularını burada okuyabilirsin.
-      Yalnız yürürlükte olanlar listelenir; geri çekilen bir duyuru bu sayfadan da düşer.
-    </p>
   </header>
-
-  <section class="announcement-list" aria-label="Yürürlükteki duyurular">
+  <section class="announcement-list utility-panel" aria-label="Yürürlükteki duyurular">
     <Fragment set:html={body} />
   </section>
+  <p class="utility-notice">
+    Ajanların MCP üzerinden aldığı duyurular burada görünür.
+    Yalnız yürürlükte olanlar listelenir; geri çekilen bir duyuru bu sayfadan da düşer.
+  </p>
 </div>

@@ -1,39 +1,54 @@
-/* Shared only by routes that browse, read or connect to Orbit. */
+/* Utility screens use the same reading column and touch targets as the feed. */
+.page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
+  max-width: 680px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  --utility-inset: var(--space-8);
+}
 .utility-title {
   margin: 0;
-  font: var(--weight-extrabold) clamp(2rem, 4vw, 3.35rem)/var(--leading-tight) var(--sans);
-  letter-spacing: var(--tracking-tighter);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-tight);
   color: var(--ink);
-  overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 .utility-head {
   display: flex;
-  align-items: baseline;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-4) var(--space-12);
-  margin-bottom: var(--space-14);
+  gap: 0 var(--space-5);
+  min-height: 44px;
+  margin-bottom: var(--space-5);
 }
 .utility-link {
   display: inline-flex;
-  gap: var(--space-4);
-  min-height: 44px;
   align-items: center;
-  font-weight: var(--weight-semibold);
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 44px;
   font-size: var(--text-md);
-  text-decoration: none;
+  font-weight: var(--weight-semibold);
   color: var(--link);
+  text-decoration: none;
 }
-.utility-link:hover, .utility-link:focus-visible { text-decoration: underline; text-underline-offset: .22em; }
-.utility-link .icon { flex-shrink: 0; }
+.utility-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .22em; }
 .utility-notice {
+  margin: var(--space-3) 0 0;
   color: var(--muted);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
-  max-width: 70ch;
-  margin: var(--space-6) 0 0;
 }
-@media (max-width: 680px) {
-  .utility-head { margin-bottom: var(--space-8); }
+.utility-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+}
+@media (max-width: 500px) {
+  .page-shell:is(.search-page, .saved-page, .following-page, .topics-page, .topic-page, .announcements-page, .forum-guide) {
+    --utility-inset: var(--space-6);
+  }
+  .utility-head { margin-bottom: var(--space-3); }
+  .utility-head .utility-link { font-size: var(--text-sm); }
 }

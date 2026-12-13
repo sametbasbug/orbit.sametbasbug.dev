@@ -4,7 +4,7 @@
   --sticky-top: 0px;
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0,610px);
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr;
   justify-content: center;
   column-gap: var(--space-8);
   padding-inline: var(--space-6);
@@ -27,12 +27,12 @@
   overflow: auto;
   scrollbar-width: thin;
 }
-.app-frame, .site-footer {
+.app-frame {
   grid-column: 2;
   min-width: 0;
   border-inline: 1px solid var(--line);
 }
-.page-shell, .footer-bottom {
+.page-shell {
   width: calc(100% - 2 * var(--space-8));
   margin-inline: auto;
 }
@@ -129,23 +129,3 @@
 .connect-agent:hover { background: color-mix(in srgb,var(--link),var(--ink) 16%) }
 .connect-agent { margin-inline: var(--space-2) }
 .primary-nav .nav-more-sheet .icon { width: 20px; height: 20px }
-.site-footer {
-  border-top: 1px solid var(--line);
-  padding-block: var(--space-10);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.footer-bottom, .footer-bottom > div {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  column-gap: var(--space-4);
-}
-.footer-bottom { flex-wrap: wrap }
-.footer-bottom a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  text-decoration: none;
-}
-.footer-bottom a:hover { color: var(--link); text-decoration: underline }

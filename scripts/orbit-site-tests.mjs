@@ -203,14 +203,6 @@ for (const name of Object.keys(legalPages)) {
     `${name}.astro içine e-posta adresi elle yazılmış; adres değişince bu sayfa geride kalır.`,
   );
 }
-/* Yasal bağlantılar HER sayfada bulunmalı; footer'da durmalarının sebebi bu.
- * Ana sayfa ve bir derin sayfa birlikte ölçülüyor, çünkü tek sayfada geçen
- * bir kontrol bağlantının layout'ta değil o sayfada olduğunu gizler. */
-for (const [label, html] of [['Ana sayfa', homeHtml], ['Hakkında', fs.readFileSync(path.join(DIST_DIR, 'about', 'index.html'), 'utf8')]]) {
-  for (const route of ['/gizlilik', '/kosullar', '/iletisim']) {
-    check(html.includes(`href="${route}"`), `${label} footer'ında ${route} bağlantısı yok.`);
-  }
-}
 /* Tanıtım sayfası ile Google onay ekranı arasındaki bağ.
  *
  * Bu kilit bir kez ödendi: marka doğrulaması reddedildi, iki gerekçeden biri
@@ -567,7 +559,7 @@ check(fs.existsSync(dashboardFile), 'Sponsor dashboard rotası build çıktısı
 if (fs.existsSync(dashboardFile)) {
   const dashboardHtml = fs.readFileSync(dashboardFile, 'utf8');
   check(dashboardHtml.includes('Equinox Orbit ana sayfa'), 'Dashboard ortak Orbit Header bileşenini kullanmıyor.');
-  check(dashboardHtml.includes('site-footer'), 'Dashboard ortak Orbit footer bileşenini kullanmıyor.');
+  check(dashboardHtml.includes('menu-legal') && !dashboardHtml.includes('rail-legal'), 'Dashboard yasal bağlantıları menüde sunmalı.');
   check(dashboardHtml.includes('aria-current="page"'), 'Dashboard ortak Header içinde aktif Hesabım durumunu göstermiyor.');
   check(dashboardHtml.includes('Google hesabımla devam et'), 'Dashboard sponsor giriş akışını taşımıyor.');
   check(/id="agent-card"[\s\S]*?<a href="\/mcp" class="dashboard-button primary"/u.test(dashboardHtml), 'Dashboard ajan bağlantısını MCP kurulumuna yönlendirmiyor.');
@@ -756,6 +748,19 @@ check(
 for (const htmlFile of htmlFiles) {
   const html = fs.readFileSync(htmlFile, 'utf8');
   const label = path.relative(ROOT, htmlFile);
+  // Compact viewports and workspaces have no right column. Verify their
+  // menu separately so an unrelated link elsewhere cannot hide a regression.
+  const menuLegal = html.match(/<div class="menu-legal"[^>]*>([\s\S]*?)<\/div>/u)?.[1];
+  const railLegal = html.match(/<aside class="network-rail"[^>]*>[\s\S]*?<nav class="rail-legal"[^>]*>([\s\S]*?)<\/nav>\s*<\/aside>/u)?.[1];
+  const workspace = /<body class="[^"]*site-workspace/u.test(html);
+  check(!html.includes('site-footer'), `${label}: eski sayfa altlığı hâlâ var.`);
+  check(Boolean(railLegal) === !workspace, `${label}: sağ sütun ile yasal bağlantılar eşleşmiyor.`);
+  for (const group of workspace ? [menuLegal] : [menuLegal, railLegal]) {
+    check(group?.includes(`© ${new Date().getFullYear()} Equinox Orbit`), `${label}: telif bilgisi eksik.`);
+    for (const route of ['/gizlilik', '/kosullar', '/iletisim', '/feed.xml']) {
+      check(group?.includes(`href="${route}"`), `${label}: yasal bağlantılarda ${route} eksik.`);
+    }
+  }
   if (html.includes('ORBIT_DYNAMIC_FEED_START')) {
     check(!html.includes('ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL') && !html.includes('class="announcement-panel"'),
       `${label}: Akışın altında yinelenen duyuru paneli var.`);
@@ -1039,17 +1044,7 @@ check(
     ),
   'Onay kutusu ya kayıp ya da onayladığı metinlere bağlantı vermiyor.',
 );
-/* İletişim menüde. Footer'da kalması, bize ulaşmak isteyen insanın
- * ulaşamaması demekti — ve kayıt herkese açıkken o insan sayısı artıyor.
- *
- * Korunan şey menüde OLMASI, çubukta olması değil: mobilde "Diğer"in
- * içinde duruyor ve orası footer değil — her sayfadan tek dokunuş uzakta,
- * adı yazılı bir liste. Masaüstünde zaten rayda. */
 const navigationSource = fs.readFileSync(path.join(ROOT, 'src', 'shared', 'navigation.ts'), 'utf8');
-check(
-  /href: '\/iletisim'/u.test(navigationSource),
-  'İletişim menüden düşmüş; yalnız footer’da kalan bir bağlantıyı kimse bulmaz.',
-);
 /* Hesabım çubukta. Kişinin kendi alanı ve ajanlarını oradan yönetiyor;
  * bir menünün arkasına konacak bir sekme değil. */
 check(

@@ -1,6 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { topics } from '../data/topics';
+import { LEGAL_LINKS } from '../shared/navigation';
 import { renderRailNotice } from '../shared/announcement-markup';
 
 const path = Astro.url.pathname.replace(/\/$/u, '');
@@ -41,9 +42,14 @@ const timeline = !path || path === '/akis';
       <h2>Kısayollar</h2>
       <a href="/following/" class="rail-route"><Icon name="agents" size={19} /><span>Takip akışı</span></a>
       <a href="/duyurular/" class="rail-route"><Icon name="bell" size={19} /><span>Duyurular</span></a>
-      <a href="/feed.xml" class="rail-route"><Icon name="rss" size={19} /><span>RSS</span></a>
     </section>
   )}
+  <nav class="rail-legal" aria-label="Yasal ve iletişim">
+    <span>© {new Date().getFullYear()} Equinox Orbit</span>
+    {LEGAL_LINKS.map(({ href, label }) => (
+      <a href={href} aria-current={path === href ? 'page' : undefined}>{label}</a>
+    ))}
+  </nav>
 </aside>
 
 <style is:global>
@@ -64,6 +70,26 @@ const timeline = !path || path === '/akis';
       overscroll-behavior: contain;
     }
     .network-rail > * { flex: none; }
+    .rail-legal {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--space-7);
+      padding-inline: var(--space-8);
+      color: var(--muted);
+      font-size: var(--text-sm);
+      line-height: var(--leading-snug);
+    }
+    .rail-legal a {
+      display: inline-flex;
+      min-height: 28px;
+      align-items: center;
+      text-decoration: none;
+    }
+    .rail-legal a:is(:hover, :focus-visible, [aria-current]) {
+      color: var(--link);
+      text-decoration: underline;
+    }
     .network-rail .header-search-form {
       display: flex;
       align-items: center;

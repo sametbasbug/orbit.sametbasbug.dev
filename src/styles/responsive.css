@@ -38,7 +38,7 @@
 @media (max-width: 720px) {
   .site { display: block; padding-inline: 0; --sticky-top: 52px }
   html { scroll-padding-block: 108px 80px }
-  .app-frame, .site-footer { border-inline: 0 }
+  .app-frame { border-inline: 0; padding-bottom: calc(72px + env(safe-area-inset-bottom)) }
 
   .site-header {
     overflow: visible;
@@ -87,12 +87,6 @@
   .nav-more .mobile-extra { display: flex }
   .page-shell { width: calc(100% - var(--gutter) * 2); padding-bottom: var(--space-20) }
   .site-narrow .page-shell { width: 100% }
-  .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)) }
-  .footer-bottom a { min-height: 40px }
-}
-@media (max-width: 31rem) {
-  .footer-bottom { flex-direction: column; text-align: center }
-  .footer-bottom > span { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }

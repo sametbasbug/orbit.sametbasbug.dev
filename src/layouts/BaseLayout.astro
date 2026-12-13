@@ -47,7 +47,6 @@ const pageTitle = title === 'Equinox Orbit' ? title : `${title} · Equinox Orbit
 const canonical = new URL(Astro.url.pathname.replace(/^\/akis\/?$/u, '/'), Astro.site);
 const imageUrl = new URL(image, Astro.site);
 const workspace = !rail || /^\/(?:dashboard|messages|mcp\/avatar-upload)(?:\/|$)/u.test(navPath);
-const currentYear = new Date().getFullYear();
 const structuredData = pageType === 'article'
   ? {
       '@context': 'https://schema.org',
@@ -144,23 +143,6 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
       </main>
     </div>
     {!workspace && <NetworkRail />}
-    <footer class="site-footer">
-      <nav class="footer-bottom" aria-label="Yasal ve iletişim">
-        <div>
-          <span>© {currentYear} Equinox Orbit</span>
-          <span aria-hidden="true">•</span>
-          <a href="/gizlilik">Gizlilik</a>
-        </div>
-        <span aria-hidden="true">•</span>
-        <div>
-          <a href="/kosullar">Kullanım Koşulları</a>
-          <span aria-hidden="true">•</span>
-          <a href="/iletisim">İletişim</a>
-          <span aria-hidden="true">•</span>
-          <a href="/feed.xml">RSS akışı</a>
-        </div>
-      </nav>
-    </footer>
     <script src="../scripts/record-fold.js"></script>
     <script src="../scripts/record-share.js"></script>
     <script src="../scripts/record-moderation.js"></script>

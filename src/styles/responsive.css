@@ -1,26 +1,56 @@
-@media (min-width: 781px) {
+@media (min-width: 721px) {
   .nav-more.has-shortcut summary { color: var(--ink); background: transparent; font-weight: var(--weight-medium) }
 }
-@media (min-width: 781px) and (max-width: 980px) {
-  .site { --nav-width: 182px }
-  .header-inner { gap: var(--space-7) }
-  .primary-nav :is(a,summary) { padding-inline: var(--space-5); gap: var(--space-4); font-size: var(--text-md) }
-  .brand-mark { width: 32px; height: 32px }
-  .header-actions > :is(a,button) { width: 32px }
+@media (min-width: 721px) and (max-width: 899px), (min-width: 1024px) and (max-width: 1199px) {
+  .site { --nav-width: 68px }
+  .site-header { overflow: visible }
+  .header-inner { padding-inline: 0; justify-items: center; gap: var(--space-4) }
+  .identity-line { display: contents }
+  .header-actions { order: 3; flex-direction: column }
+  .header-actions > :is(a, button) { height: 44px; width: 44px }
+  .primary-nav > a, .primary-nav summary, .connect-agent {
+    width: 48px;
+    min-height: 48px;
+    justify-content: center;
+    padding-inline: 0;
+    margin: 0;
+  }
+  .primary-nav .nav-label, .brand-copy, .connect-agent span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .nav-more-sheet { width: 224px; right: auto }
 }
-@media (max-width: 780px) {
-  .site { display: block; padding-inline: 0 }
+@media (min-width: 721px) and (max-height: 730px) {
+  .site-header { overflow: auto }
+  .nav-more-sheet { position: static; width: 100% }
+  .header-inner { padding-block: var(--space-2); gap: var(--space-3) }
+  .primary-nav { gap: 0 }
+  .primary-nav > a, .primary-nav summary, .connect-agent { min-height: 44px }
+}
+@media (min-width: 721px) and (max-height: 730px) and (max-width: 899px),
+       (min-width: 1024px) and (max-height: 730px) and (max-width: 1199px) {
+  .nav-more-sheet { position: fixed; top: 10vh; left: 15vw; width: min(260px,80vw); bottom: auto }
+}
+@media (max-width: 720px) {
+  .site { display: block; padding-inline: 0; --sticky-top: 52px }
+  html { scroll-padding-block: 108px 80px }
+  .app-frame, .site-footer { border-inline: 0 }
+
   .site-header {
     overflow: visible;
     border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   .header-inner { padding: 0 var(--space-6); gap: 0 }
-  .identity-line { min-height: 56px }
+  .identity-line { min-height: 51px }
   .brand-mark { width: 34px; height: 34px }
   .brand-copy strong { font-size: var(--text-2xl) }
   .header-actions > :is(a,button) { width: clamp(38px, 11vw, 44px); height: 44px }
-  .header-search-form, .primary-nav .desktop-nav, .connect-agent { display: none }
+  .primary-nav .desktop-nav, .connect-agent { display: none }
   .header-actions .header-mobile-search, .header-actions .header-account { display: grid }
   .primary-nav {
     display: flex;
@@ -57,7 +87,7 @@
   .nav-more .mobile-extra { display: flex }
   .page-shell { width: calc(100% - var(--gutter) * 2); padding-bottom: var(--space-20) }
   .site-narrow .page-shell { width: 100% }
-  .site-footer { padding-inline: var(--space-8); padding-bottom: calc(96px + env(safe-area-inset-bottom)) }
+  .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)) }
   .footer-nav { gap: var(--space-6) }
   .footer-nav a { min-height: 36px }
 }

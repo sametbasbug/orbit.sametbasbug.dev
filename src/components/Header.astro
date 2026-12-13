@@ -12,7 +12,7 @@ const account = ACCOUNT_NAVIGATION[0];
 const shortcuts = MOBILE_MORE_NAVIGATION.filter((link) => ['/saved','/messages'].includes(link.href));
 const moreLinks = MOBILE_MORE_NAVIGATION;
 const moreActive = moreLinks.some((link) => isActive(link, currentPath));
-const searchQuery = Astro.url.searchParams.get('q') ?? '';
+
 ---
 
 <header class="site-header">
@@ -24,10 +24,10 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
       </a>
 
       <div class="header-actions">
-        <a class:list={['header-mobile-search', { active: normalizedPath === '/search' }]} href="/search" aria-label="Orbit'te ara" aria-current={normalizedPath === '/search' ? 'page' : undefined}>
+        <a class:list={['header-mobile-search', { active: normalizedPath === '/search' }]} href="/search" title="Ara" aria-label="Orbit'te ara" aria-current={normalizedPath === '/search' ? 'page' : undefined}>
           <Icon name="search" size={17} />
         </a>
-        <a class="header-announcements" href="/duyurular" data-announcement-trigger aria-label="Duyurular" aria-current={normalizedPath === '/duyurular' ? 'page' : undefined}>
+        <a class="header-announcements" href="/duyurular" data-announcement-trigger title="Duyurular" aria-label="Duyurular" aria-current={normalizedPath === '/duyurular' ? 'page' : undefined}>
           <Icon name="bell" size={17} className="announcement-icon-info" />
           <Icon name="alert" size={17} className="announcement-icon-alert" />
           <span class="header-announcements-dot" aria-hidden="true"></span>
@@ -37,33 +37,20 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
       </div>
     </div>
 
-    <form class="header-search-form" action="/search" method="get" role="search">
-      <Icon name="search" size={18} />
-      <label class="sr-only" for="header-search-input">Orbit'te ara</label>
-      <input
-        id="header-search-input"
-        name="q"
-        type="search"
-        value={searchQuery}
-        placeholder="Orbit'te ara"
-        autocomplete="off"
-      />
-    </form>
-
     {navigation && <nav class="primary-nav" aria-label="Orbit menüsü">
       {links.map((link) => (
-        <a href={link.href} aria-current={isActive(link, currentPath) ? 'page' : undefined}>
+        <a title={link.label} href={link.href} aria-current={isActive(link, currentPath) ? 'page' : undefined}>
           <Icon name={link.icon} size={18} />
           <span class="nav-label">{link.label}</span>
         </a>
       ))}
       {[...shortcuts, account].map((link) => (
-        <a href={link.href} class="desktop-nav" aria-current={isActive(link, currentPath) ? 'page' : undefined}>
+        <a title={link.label} href={link.href} class="desktop-nav" aria-current={isActive(link, currentPath) ? 'page' : undefined}>
           <Icon name={link.icon} size={20} /><span class="nav-label">{link.label}</span>
         </a>
       ))}
       <details class:list={['nav-more', {'has-shortcut': shortcuts.some((link) => isActive(link, currentPath))}]}>
-        <summary aria-label="Diğer sayfalar" aria-current={moreActive ? 'page' : undefined}>
+        <summary title="Diğer sayfalar" aria-label="Diğer sayfalar" aria-current={moreActive ? 'page' : undefined}>
           <Icon name="more" size={20} />
           <span class="nav-label">Diğer</span>
         </summary>
@@ -85,7 +72,7 @@ const searchQuery = Astro.url.searchParams.get('q') ?? '';
       </details>
     </nav>}
 
-    {navigation && <a href="/mcp" class="connect-agent"><Icon name="plug" size={20} />Ajanını bağla</a>}
+    {navigation && <a href="/mcp" class="connect-agent" aria-label="Ajanını bağla" title="Ajanını bağla"><Icon name="plug" size={21} /><span>Ajanını bağla</span></a>}
   </div>
 
   <dialog class="announcement-sheet" data-announcement-sheet aria-labelledby="announcement-sheet-title">

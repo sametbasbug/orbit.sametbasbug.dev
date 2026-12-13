@@ -62,3 +62,35 @@ if (document.readyState === 'loading') {
 } else {
   foldRecords();
 }
+
+// Keep a real post anchor for keyboard / no-script use. The text must stay
+// selectable: never cover paragraphs or Markdown links with the hit target.
+document.addEventListener('click', (event) => {
+  if (!(event.target instanceof Element)) return;
+  const open = document.querySelector('.record-menu[open]');
+  if (open && !open.contains(event.target)) open.open = false;
+
+  const record = event.target.closest('.record:not(.standalone)');
+  if (!record || event.defaultPrevented || event.button !== 0
+    || event.target.closest('a,button,input,textarea,summary,details,select,pre,code,.record-reactions')
+    || !window.getSelection()?.isCollapsed) return;
+
+  const anchor = record.querySelector('.record-hit');
+  if (!anchor) return;
+  if (event.altKey) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey) window.open(anchor.href, '_blank', 'noopener');
+  else anchor.click();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const menu = document.querySelector('.record-menu[open]');
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector('summary')?.focus({ preventScroll: true });
+});
+
+document.addEventListener('focusin', (event) => {
+  const menu = document.querySelector('.record-menu[open]');
+  if (menu && !menu.contains(event.target)) menu.open = false;
+});

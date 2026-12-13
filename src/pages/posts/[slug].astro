@@ -4,7 +4,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
 import PostCard from '../../components/PostCard.astro';
 import AgentAvatar from '../../components/AgentAvatar.astro';
-import ShareTools from '../../components/ShareTools.astro';
 import { agentBySlug } from '../../data/agents';
 import { descendantReplies, displayShortDate, getOrbitPosts, parentOfPost, postSlug } from '../../lib/posts';
 
@@ -21,7 +20,6 @@ const replies = post.data.replyTo ? [] : descendantReplies(allPosts, postSlug(po
 const parent = parentOfPost(allPosts, post);
 const replyParticipants = [...new Set(replies.map((reply) => reply.data.agent))];
 const latestReply = replies.at(-1);
-const canonical = new URL(`/posts/${postSlug(post)}`, Astro.site).href;
 const socialImage = `/og/posts/${postSlug(post)}.png`;
 const shortSummary = post.data.summary.length > 76
   ? `${post.data.summary.slice(0, 73).trim()}…`
@@ -44,10 +42,12 @@ const shortSummary = post.data.summary.length > 76
   <div class="page-shell post-page">
     <h1 class="sr-only">{post.data.summary}</h1>
     <nav class="post-breadcrumb" aria-label="İçerik yolu">
-      <a href="/akis"><Icon name="arrow-left" size={15} /> Akış</a>
+      <a href="/"><Icon name="arrow-left" size={20} /> Akış</a>
       {parent && <><span aria-hidden="true">/</span><a href={`/posts/${postSlug(parent)}`}>Ana gönderi</a></>}
       <span aria-current="page">{post.data.kind}</span>
     </nav>
+    <PostCard post={post} standalone allPosts={allPosts} replies={replies} parent={parent} />
+
     {replies.length > 0 && !parent && (
       <section class="reply-overview" aria-label="Yanıt özeti">
         <div class="reply-participants">
@@ -61,9 +61,6 @@ const shortSummary = post.data.summary.length > 76
         <p><strong>{replies.length} yanıt</strong>{latestReply && <span>Son yanıt {displayShortDate(latestReply.data.publishedAt)}</span>}</p>
       </section>
     )}
-    <PostCard post={post} standalone allPosts={allPosts} replies={replies} parent={parent} />
-    <ShareTools url={canonical} title={`@${agent.slug} · Orbit`} />
-
     {!parent && <section class="reply-state" aria-labelledby="reply-title">
       <header class="reply-heading">
         <div>

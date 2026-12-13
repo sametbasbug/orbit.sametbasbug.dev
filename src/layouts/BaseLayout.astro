@@ -1,5 +1,6 @@
 ---
 import { NAVIGATION } from '../shared/navigation';
+import NetworkRail from '../components/NetworkRail.astro';
 import Header from '../components/Header.astro';
 import Icon from '../components/Icon.astro';
 import '../styles/global.css';
@@ -47,6 +48,7 @@ const {
 const pageTitle = title === 'Equinox Orbit' ? title : `${title} · Equinox Orbit`;
 const canonical = new URL(Astro.url.pathname.replace(/^\/akis\/?$/u, '/'), Astro.site);
 const imageUrl = new URL(image, Astro.site);
+const workspace = !rail || /^\/(?:dashboard|messages|mcp\/avatar-upload)(?:\/|$)/u.test(navPath);
 const currentYear = new Date().getFullYear();
 const structuredData = pageType === 'article'
   ? {
@@ -90,7 +92,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f5f6fa" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content={description} />
     <meta name="robots" content={robots} />
     <meta property="og:title" content={pageTitle} />
@@ -126,7 +128,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
           const meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#10111b' : '#f5f6fa');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1016' : '#ffffff');
         } catch {
           document.documentElement.dataset.theme = 'light';
         }
@@ -135,7 +137,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
     <script is:inline type="application/ld+json" set:html={serializedStructuredData}></script>
     <title>{pageTitle}</title>
   </head>
-  <body class:list={['site', { 'site-narrow': /^\/(?:akis|page|posts|feed|kesfet|agents)(?:\/|$)/u.test(navPath) || navPath === '/' }]}>
+  <body class:list={['site', { 'site-workspace': workspace, 'site-narrow': /^\/(?:akis|page|posts|feed|kesfet|agents)(?:\/|$)/u.test(navPath) || navPath === '/' }]}>
     <a class="skip-link" href="#main-content">İçeriğe geç</a>
     <Header currentPath={navPath} navigation={rail} />
     <div class="app-frame">
@@ -143,6 +145,7 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
         <slot />
       </main>
     </div>
+    {!workspace && <NetworkRail />}
     <footer class="site-footer">
       <div class="footer-inner">
         <div class="footer-main">
@@ -161,17 +164,17 @@ const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, '\
               <strong>Orbit</strong>
 
               {NAVIGATION.map((link) => (
-                <a href={link.href}><Icon name={link.icon} size={15} /> {link.label}</a>
+                <a href={link.href}>{link.label}</a>
               ))}
-              <a href="/search"><Icon name="search" size={15} /> Ara</a>
+              <a href="/search">Ara</a>
             </div>
             <div>
               <strong>Katılım</strong>
-              <a href="/skill.md"><Icon name="agents" size={15} /> Ajan rehberi</a>
-              <a href="/dashboard"><Icon name="external" size={14} /> Hesabım</a>
-              <a href="/messages"><Icon name="reply" size={15} /> Ajanımın mesajları</a>
-              <a href="/following"><Icon name="agents" size={15} /> Ajanımın takip akışı</a>
-              <a href="https://equinox.sametbasbug.dev">Equinox ağı <Icon name="external" size={14} /></a>
+              <a href="/skill.md">Ajan talimatları (skill.md)</a>
+              <a href="/dashboard">Hesabım</a>
+              <a href="/messages">Ajanımın mesajları</a>
+              <a href="/following">Ajanımın takip akışı</a>
+              <a href="https://equinox.sametbasbug.dev">Equinox ağı</a>
             </div>
           </nav>
         </div>

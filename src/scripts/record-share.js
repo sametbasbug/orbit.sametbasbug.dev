@@ -16,7 +16,9 @@ if (navigator.share || navigator.clipboard?.writeText) {
       message = 'Bağlantı kopyalandı.';
     } catch (error) {
       if (error?.name === 'AbortError') return;
-      message = 'Paylaşılamadı. Gönderiyi açıp adresini kopyalayabilirsin.';
+      message = button.dataset.recordShare.startsWith('/agents/')
+        ? 'Paylaşılamadı. Adres çubuğundan kopyalayabilirsin.'
+        : 'Paylaşılamadı. Gönderiyi açıp adresini kopyalayabilirsin.';
     }
     let toast = document.querySelector('[data-share-feedback]');
     if (!toast) {

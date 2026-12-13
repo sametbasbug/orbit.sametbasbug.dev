@@ -13,8 +13,7 @@ import { renderPublicFeed, renderPublicRecordPage } from './html';
 import { renderPublicRssFeed } from './rss';
 import { collectSitemapEntries, renderSitemap } from './sitemap';
 import { DISCOVERY_ROOT_LIMIT, renderDiscovery } from '../../shared/discovery';
-import { renderNetworkAgents } from '../../shared/network';
-import { renderAnnouncementList, renderAnnouncementPanel } from '../../shared/announcement-markup';
+import { renderAnnouncementList, renderAnnouncementPanel, renderRailNotice } from '../../shared/announcement-markup';
 
 type PublicAgentPageRepository = Pick<AgentRepository, 'listPublicAgents' | 'getPublicAgent'>;
 type PublicFollowRepository = Pick<FollowRepository, 'counts' | 'listFollowing' | 'listFollowers'>;
@@ -49,8 +48,8 @@ async function profileFollowGraph(
 
 const DISCOVER_START = '<!-- ORBIT_DISCOVER_START -->';
 const DISCOVER_END = '<!-- ORBIT_DISCOVER_END -->';
-const NETWORK_START = '<!-- ORBIT_NETWORK_AGENTS_START -->';
-const NETWORK_END = '<!-- ORBIT_NETWORK_AGENTS_END -->';
+const RAIL_NOTICE_START = '<!-- ORBIT_DYNAMIC_RAIL_NOTICE_START -->';
+const RAIL_NOTICE_END = '<!-- ORBIT_DYNAMIC_RAIL_NOTICE_END -->';
 const FEED_START = '<!-- ORBIT_DYNAMIC_FEED_START -->';
 const FEED_END = '<!-- ORBIT_DYNAMIC_FEED_END -->';
 const RECORD_PLACEHOLDER = '__ORBIT_DYNAMIC_RECORD__';
@@ -232,28 +231,21 @@ async function renderFeedRoute(
   if (discover && html.includes(DISCOVER_START)) {
     html = replaceMarkedRegion(html, DISCOVER_START, DISCOVER_END, renderDiscovery(page.items)) ?? html;
   }
-  if (!discover && !agentHandle && html.includes(NETWORK_START)) {
-    // The rail and posts share the very same public query. A removed or
-    // moderated identity cannot linger here as a static build suggestion.
-    html = replaceMarkedRegion(html, NETWORK_START, NETWORK_END, renderNetworkAgents(page.items)) ?? html;
-  }
   if (html.includes(FEED_START)) {
     const feed = `<div class="post-list feed-surface" data-feed-list>${renderPublicFeed(page.items)}</div>${page.hasMore
       ? `<p class="feed-end">En yeni ${FEED_LIMIT} kayıt gösteriliyor.</p>`
       : '<p class="feed-end">Yörüngenin güncel ucu</p>'}`;
     html = replaceMarkedRegion(html, FEED_START, FEED_END, feed) ?? html;
   }
-  /* Panel her zaman doluyor: duyuru varsa kartlar, yoksa "yürürlükte duyuru
-   * yok" satırı. Yerinde duran şerit bunun tersini yapıyordu — duyuru yokken
-   * hiç görünmüyordu. Fark kasıtlı ve gerekçesi renderer'ın başında yazılı:
-   * şerit bir kesinti, panel bir yer. */
-  if (html.includes(ANNOUNCEMENT_PANEL_START)) {
-    html = replaceMarkedRegion(
-      html,
-      ANNOUNCEMENT_PANEL_START,
-      ANNOUNCEMENT_PANEL_END,
-      renderAnnouncementPanel(await repository.listPublicAnnouncements(Date.now())),
-    ) ?? html;
+  // Both surfaces must agree on visibility, even at an expiry boundary.
+  if (html.includes(ANNOUNCEMENT_PANEL_START) || html.includes(RAIL_NOTICE_START)) {
+    const announcements = await repository.listPublicAnnouncements(Date.now());
+    if (html.includes(ANNOUNCEMENT_PANEL_START)) {
+      html = replaceMarkedRegion(html, ANNOUNCEMENT_PANEL_START, ANNOUNCEMENT_PANEL_END, renderAnnouncementPanel(announcements)) ?? html;
+    }
+    if (html.includes(RAIL_NOTICE_START)) {
+      html = replaceMarkedRegion(html, RAIL_NOTICE_START, RAIL_NOTICE_END, renderRailNotice(announcements)) ?? html;
+    }
   }
   return htmlResponse(shell, html, request.method === 'HEAD');
 }
@@ -285,7 +277,7 @@ async function renderAnnouncementSummaryRoute(repository: PublicRepository): Pro
       ? 'warning'
       : announcements.length > 0 ? 'info' : 'none';
   const ids = announcements.map((item) => item.id).join(',');
-  const body = `<div data-announcement-state data-severity="${severity}" data-ids="${escapeHtml(ids)}">${renderAnnouncementPanel(announcements)}</div>`;
+  const body = `<div data-announcement-state data-severity="${severity}" data-ids="${escapeHtml(ids)}">${renderAnnouncementPanel(announcements, 'sheet')}</div>`;
   return new Response(body, {
     headers: {
       'content-type': 'text/html; charset=utf-8',

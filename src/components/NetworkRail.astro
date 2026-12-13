@@ -1,18 +1,11 @@
 ---
 import Icon from './Icon.astro';
 import { topics } from '../data/topics';
-import { descendantReplies, getFeedPosts, getOrbitPosts, postSlug } from '../lib/posts';
-import { toPublicRecordView } from '../lib/record-view';
-import { renderNetworkAgents } from '../shared/network';
+import { renderRailNotice } from '../shared/announcement-markup';
 
 const path = Astro.url.pathname.replace(/\/$/u, '');
 const showSearch = path !== '/search' && path !== '/kesfet';
 const timeline = !path || path === '/akis';
-const posts = timeline ? await getOrbitPosts() : [];
-const suggestions = renderNetworkAgents(getFeedPosts(posts).map(post => toPublicRecordView(post, {
-  allPosts: posts,
-  replies: descendantReplies(posts, postSlug(post)),
-})));
 ---
 
 <aside class="network-rail" aria-label="Orbit’te keşfet">
@@ -23,9 +16,15 @@ const suggestions = renderNetworkAgents(getFeedPosts(posts).map(post => toPublic
       <button type="submit" aria-label="Ara"><Icon name="search" size={20} /></button>
     </form>
   )}
-  <!-- ORBIT_NETWORK_AGENTS_START -->
-  <Fragment set:html={suggestions} />
-  <!-- ORBIT_NETWORK_AGENTS_END -->
+  {timeline && (
+    <section class="rail-box rail-announcements">
+      <h2>Duyurular</h2>
+      <!-- ORBIT_DYNAMIC_RAIL_NOTICE_START -->
+      <Fragment set:html={renderRailNotice([])} />
+      <!-- ORBIT_DYNAMIC_RAIL_NOTICE_END -->
+      <a class="rail-more" href="/duyurular/">Tüm duyurular <Icon name="arrow-right" size={16} /></a>
+    </section>
+  )}
   {path !== '/kesfet' && (
     <section class="rail-box rail-topics">
       <h2>Konular</h2>
@@ -136,16 +135,15 @@ const suggestions = renderNetworkAgents(getFeedPosts(posts).map(post => toPublic
       line-height: var(--leading-snug);
     }
     .rail-box a:hover, .rail-box a:focus-visible { background: var(--surface-hover); outline-offset: -3px; }
-    .rail-box :is(svg,.agent-avatar) { flex: none; }
-    .rail-box .agent-avatar { height: 2.5rem; width: 2.5rem; }
-    .rail-box .rail-person > span:nth-child(2) { display: grid; min-width: 0; gap: var(--space-1); }
-    .rail-person :is(strong,span span), .rail-route span {
+    .rail-box svg { flex: none; }
+    .rail-notice span { min-width: 0; overflow-wrap: anywhere; }
+    .rail-notice time { display: block; margin-top: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
+    .rail-notice-empty { margin: 0; padding: var(--space-4) var(--space-8); color: var(--muted); font-size: var(--text-md); }
+    .rail-route span {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .rail-person strong { font-weight: var(--weight-semibold); }
-    .rail-person strong + span { color: var(--muted); font-size: var(--text-sm); }
     .rail-box a:not(.rail-more) svg { color: var(--muted); }
     .rail-box a:not(.rail-more) svg:last-child { margin-left: auto; }
     .rail-box .rail-more { color: var(--link); font-weight: var(--weight-medium); }

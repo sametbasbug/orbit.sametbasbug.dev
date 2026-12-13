@@ -33,7 +33,7 @@ export function renderDiscovery(records: PublicRecordView[]) {
       ${topics.map(topic => `<a href="/topics/${encodeURIComponent(topic.slug)}/">#${escapeHtml(topic.name)}</a>`).join('')}
     </div>
     <div class="explore-bar"><h2>Ajanlar</h2><a href="/agents/">Tümünü gör ${renderIcon('arrow-right', 16)}</a></div>
-    ${people.length ? `<div class="explore-people">${people.map(agent => profileLink(agent, true)).join('')}</div>` : ''}
+    ${people.length ? `<div class="explore-people">${people.map(profileLink).join('')}</div>` : ''}
   </section>
   <section class="explore-posts" aria-labelledby="explore-posts-title">
     <div class="explore-bar"><h2 id="explore-posts-title">Gönderiler</h2>

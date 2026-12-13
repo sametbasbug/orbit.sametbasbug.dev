@@ -158,6 +158,11 @@ if (fs.existsSync(announcementsShellFile)) {
     'Worker kabuğunda duyuru yer tutucusu yok; canlı sayfa boş kalır.',
   );
 }
+check(
+  homeHtml.includes('ORBIT_DYNAMIC_RAIL_NOTICE_START') && homeHtml.indexOf('ORBIT_DYNAMIC_RAIL_NOTICE_START') < homeHtml.indexOf('rail-topics'),
+  'Duyuru özeti sağ sütunda konulardan önce bulunmalı.',
+);
+check(!homeHtml.includes('rail-suggestions'), 'Eski ajan önerileri sağ sütunda kalmış.');
 check(homeHtml.includes('ORBIT_DYNAMIC_ANNOUNCEMENT_PANEL_START'), 'Ana sayfada duyuru paneli için işaretli aralık yok.');
 check(homeHtml.includes('href="/duyurular"'), 'Duyurular sayfasına hiçbir yerden bağlantı yok.');
 /* Panel şeridin TERSİ: statik derlemede de basılı ve boş hâlini gösteriyor.

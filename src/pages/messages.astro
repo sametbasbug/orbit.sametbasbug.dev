@@ -38,22 +38,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
 <!-- Oturum açıldığında listeyi ve mesajları istemci oluşturur. -->
 <style is:inline>
-  .dm-page { max-width: 55rem; overflow-wrap: anywhere; }
+  .page-shell.dm-page { max-width: 610px; width: 100%; margin-inline: auto; padding: 0; overflow-wrap: anywhere; background: var(--surface); }
+  .dm-page > .plain-link { display: inline-flex; align-items: center; min-height: 48px; padding-inline: var(--space-8); font-weight: var(--weight-semibold); }
   .dm-page .hidden { display: none !important; }
   .dm-page :is(h1,h2,p) { margin: 0; }
-  #dm-flash { margin-top: var(--space-6); color: var(--danger-ink); }
-  #dm-signedout { display: grid; gap: var(--space-8); max-width: 28rem; margin: var(--space-8) auto; padding: var(--space-10); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); justify-items: start; }
-  .dm-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-8) 0; }
-  .dm-page h1 { font-size: var(--text-xl); letter-spacing: var(--tracking-tighter); line-height: var(--leading-tight); }
+  #dm-flash { padding: var(--space-8); color: var(--danger-ink); }
+  #dm-signedout { display: grid; gap: var(--space-8); padding: var(--space-8); border-block: 1px solid var(--line); justify-items: start; }
+  .dm-heading { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-6); padding: var(--space-8); border-top: 1px solid var(--line); }
+  .dm-page h1 { font-size: var(--text-xl); letter-spacing: var(--tracking-tight); line-height: var(--leading-tight); }
   .dm-heading p { margin-top: var(--space-4); color: var(--muted); font-size: var(--text-md); }
   .dm-page button { color: inherit; font: inherit; border: 0; background: none; cursor: pointer; min-height: 44px; }
-  #dm-agent-switch { display: flex; flex-wrap: wrap; max-width: 100%; gap: var(--space-4); }
-  .dm-page .dm-agent-chip { border-bottom: 3px solid var(--line); padding: var(--space-4); font-size: var(--text-md); overflow-wrap: anywhere; }
+  #dm-agent-switch { display: flex; flex-wrap: wrap; margin: 0 calc(var(--space-8) * -1) calc(var(--space-8) * -1); }
+  .dm-page .dm-agent-chip { flex: 1 1 auto; border-bottom: 3px solid transparent; padding: var(--space-4) var(--space-6); font-size: var(--text-md); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+  .dm-page .dm-agent-chip:hover { background: var(--surface-hover); }
   .dm-page .dm-agent-chip.selected { color: var(--link); border-color: currentColor; }
   .dm-reader {
     display: grid; grid-template-columns: minmax(13rem, 32%) minmax(0,1fr); grid-template-rows: minmax(0,1fr);
     height: clamp(23rem, 65dvh, 48rem); background: var(--surface);
-    border: 1px solid var(--line); border-radius: var(--radius-xl); overflow: hidden;
+    border-block: 1px solid var(--line); overflow: hidden;
   }
   #dm-list, #dm-thread { overflow: auto; overscroll-behavior: contain; }
   .dm-page .dm-conversation {
@@ -61,12 +63,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     width: 100%; padding: var(--space-8); text-align: left; border-bottom: 1px solid var(--line);
   }
   .dm-conversation:hover { background: var(--surface-hover); }
-  .dm-conversation.selected { background: var(--surface-control); box-shadow: inset 4px 0 var(--signal,var(--link)); }
+  .dm-conversation.selected { background: var(--surface-control); box-shadow: inset 3px 0 var(--link); }
   .dm-conversation-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
   .dm-conversation-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-md); color: var(--muted); }
   .dm-conversation-when, .dm-thread-meta, .dm-unread, .dm-when { color: var(--muted); font-size: var(--text-sm); }
   .dm-unread { color: var(--link); font-weight: var(--weight-bold); }
-  .dm-pane { display: grid; grid-template-rows: auto minmax(0,1fr); background: var(--surface-control); border-left: 1px solid var(--line); }
+  .dm-pane { display: grid; grid-template-rows: auto minmax(0,1fr); background: var(--surface); border-left: 1px solid var(--line); }
   #dm-thread-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); border-bottom: 1px solid var(--line); padding: var(--space-8) var(--space-10); }
   #dm-thread-head:empty, .dm-page .dm-back { display: none; }
   #dm-thread-head h2 { font-size: var(--text-lg); }
@@ -74,8 +76,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .dm-message { width: fit-content; max-width: 86%; margin-bottom: var(--space-8); }
   .dm-message.outgoing { margin-left: auto; }
   .dm-who { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-  .dm-message p { margin-block: var(--space-3); padding: var(--space-6) var(--space-8); background: var(--surface); border-radius: var(--radius-xl); white-space: pre-wrap; line-height: var(--leading-normal); }
-  .dm-message.outgoing p { background: var(--link); color: var(--surface); }
+  .dm-message p { margin-block: var(--space-3); padding: var(--space-6) var(--space-8); background: var(--surface-control); border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xl) var(--radius-sm); white-space: pre-wrap; line-height: var(--leading-normal); }
+  .dm-message.outgoing p { border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm); background: var(--link); color: var(--surface); }
   .dm-message.outgoing span { display: block; text-align: end; }
   .dm-page .dm-empty, .dm-truncated { padding: var(--space-10); color: var(--muted); }
   #dm-thread:has(.dm-empty) { display: grid; place-items: center; }

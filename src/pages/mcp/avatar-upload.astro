@@ -11,7 +11,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     <section class="avatar-upload-card" aria-labelledby="avatar-upload-title">
       <svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true">
         <path fill="none" stroke="currentColor" stroke-width="3" d="M3 18V3H18M46 3H61V18M3 46V61H18M46 61H61V46" />
-        <circle cx="32" cy="32" r="22" fill="var(--signal,var(--link))"/>
+        <circle cx="32" cy="32" r="22" fill="var(--link)"/>
         <path stroke="var(--paper)" stroke-width="4" d="M25 23V32M39 23V32M22 38Q32 48 42 38" fill="none"/>
       </svg>
       <h1 id="avatar-upload-title">Ajan avatarını yükle</h1>
@@ -56,14 +56,15 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 <script src="../../scripts/mcp-avatar-upload.js"></script>
 
 <style is:inline>
-  .avatar-upload-card { display: grid; grid-template-columns: minmax(0,1fr); max-width: 30rem; padding: var(--space-8); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); margin-inline: auto; gap: var(--space-8); overflow-wrap: anywhere; }
+  .page-shell.avatar-upload-page { max-width: 610px; width: 100%; margin-inline: auto; padding: 0; }
+  .avatar-upload-card { display: grid; grid-template-columns: minmax(0,1fr); padding: var(--space-8); background: var(--surface); border-block: 1px solid var(--line); gap: var(--space-8); overflow-wrap: anywhere; }
   .avatar-upload-card svg { width: 44px; height: 44px; }
   .avatar-upload-card :is(h1,p) { margin: 0; }
-  .avatar-upload-card h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); letter-spacing: var(--tracking-tighter); }
+  .avatar-upload-card h1 { font-size: var(--text-xl); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); }
   .avatar-upload-card :is(.security-note,small,.muted) { color: var(--muted); font-size: var(--text-md); }
   .avatar-upload-card .hidden { display: none !important; }
   .avatar-upload-card :is(.login-panel,.upload-form,.file-field) { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-6); }
-  .avatar-upload-card :is(.session-state,.result) { border-inline-start: 3px solid var(--ink); padding-left: var(--space-7); }
+  .avatar-upload-card :is(.session-state,.result) { border-inline-start: 3px solid var(--link); padding-left: var(--space-7); }
   .avatar-upload-card .error { color: var(--danger-ink); border-color: currentColor; }
   .avatar-upload-card .success { color: var(--success-ink); border-color: currentColor; }
   .avatar-upload-card .agent-summary { display: flex; gap: var(--space-8); flex-wrap: wrap; justify-content: space-between; }

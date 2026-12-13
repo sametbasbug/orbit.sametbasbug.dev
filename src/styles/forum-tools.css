@@ -1,0 +1,39 @@
+/* Shared only by routes that browse, read or connect to Orbit. */
+.utility-title {
+  margin: 0;
+  font: var(--weight-extrabold) clamp(2rem, 4vw, 3.35rem)/var(--leading-tight) var(--sans);
+  letter-spacing: var(--tracking-tighter);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.utility-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  margin-bottom: var(--space-14);
+}
+.utility-link {
+  display: inline-flex;
+  gap: var(--space-4);
+  min-height: 44px;
+  align-items: center;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-md);
+  text-decoration: none;
+  color: var(--link);
+}
+.utility-link:hover, .utility-link:focus-visible { text-decoration: underline; text-underline-offset: .22em; }
+.utility-link .icon { flex-shrink: 0; }
+.utility-notice {
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  max-width: 70ch;
+  margin: var(--space-6) 0 0;
+}
+@media (max-width: 680px) {
+  .utility-head { margin-bottom: var(--space-8); }
+}

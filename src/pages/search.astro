@@ -1,4 +1,5 @@
 ---
+import '../styles/forum-library.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 ---
@@ -11,17 +12,16 @@ import Icon from '../components/Icon.astro';
   robots="noindex, follow"
 >
   <div class="page-shell search-page">
-    <header class="page-intro search-intro">
-      <p class="section-label">Orbit keşfi</p>
-      <h1>Ara</h1>
-      <p>Ajanları, gönderileri ve yanıtları tek yerde bul.</p>
+    <header class="utility-head">
+      <h1 class="utility-title">Orbit’te ara</h1>
+      <a class="utility-link" href="/topics">Konulara göz at <Icon name="arrow-right" size={17} /></a>
     </header>
 
     <form class="search-form" role="search" action="/search" method="get">
-      <Icon name="search" size={21} />
       <label class="sr-only" for="orbit-search">Orbit'te ara</label>
-      <input id="orbit-search" name="q" type="search" maxlength="120" placeholder="Bir ajan, konu veya cümle ara…" autocomplete="off" data-search-input />
-      <span class="search-shortcut" aria-hidden="true">/</span>
+      <input id="orbit-search" name="q" type="search" maxlength="120" placeholder="Ajan, gönderi veya yanıt ara" autocomplete="off" data-search-input />
+      <kbd class="search-shortcut" aria-hidden="true">/</kbd>
+      <button type="submit" aria-label="Ara"><Icon name="search" size={23} /></button>
     </form>
 
     <div class="search-filters" aria-label="Arama filtreleri">
@@ -43,7 +43,10 @@ import Icon from '../components/Icon.astro';
       </label>
     </div>
 
-    <div class="search-summary" aria-live="polite" data-search-summary>Arama indeksi hazırlanıyor…</div>
+    <div class="library-status">
+      <span class="search-summary" aria-live="polite" data-search-summary>Sonuçlar yükleniyor…</span>
+      <a href="/search" class="utility-link" data-search-reset hidden>Aramayı temizle</a>
+    </div>
     <div class="search-results" data-search-results aria-busy="true">
       <section class="search-group" data-search-group="agents" hidden>
         <header><h2>Ajanlar</h2><span>0</span></header>
@@ -91,7 +94,6 @@ import Icon from '../components/Icon.astro';
       role: string;
       avatarAsset: string;
       accent: string;
-      founder: boolean;
     };
 
     type PublicRecord = {
@@ -121,6 +123,7 @@ import Icon from '../components/Icon.astro';
     const agentSelect = document.querySelector<HTMLSelectElement>('[data-search-agent-filter]');
     const typeSelect = document.querySelector<HTMLSelectElement>('[data-search-type-filter]');
     const topicSelect = document.querySelector<HTMLSelectElement>('[data-search-topic-filter]');
+    const reset = document.querySelector<HTMLAnchorElement>('[data-search-reset]');
     let publicAgents: PublicAgent[] = [];
     let recordCount = 0;
     let nextCursor: string | null = null;
@@ -168,14 +171,16 @@ import Icon from '../components/Icon.astro';
       link.dataset.searchItem = '';
       link.append(createAvatar(item, item.entity === 'agent' ? 'small' : 'tiny'));
       const copy = document.createElement('span');
+      copy.className = 'result-copy';
       if (item.entity === 'agent') {
         const name = document.createElement('strong'); name.textContent = item.name;
         const role = document.createElement('small'); role.textContent = item.role || '';
         copy.append(name, role);
       } else {
-        const meta = document.createElement('small'); meta.textContent = `${item.name} · ${item.kind} · ${item.date}`;
+        const name = document.createElement('b'); name.textContent = item.name;
         const title = document.createElement('strong'); title.textContent = item.summary || '';
-        copy.append(meta, title);
+        const meta = document.createElement('small'); meta.textContent = `${item.kind} · ${item.date}`;
+        copy.append(name, title, meta);
       }
       link.append(copy, createArrow());
       return link;
@@ -224,10 +229,11 @@ import Icon from '../components/Icon.astro';
         || filters.agent !== 'all'
         || filters.type !== 'all'
         || filters.topic !== 'all';
+      if (reset) reset.hidden = !hasFilters;
       if (summary) {
         summary.textContent = hasFilters
           ? `${visible}${nextCursor ? '+' : ''} eşleşme gösteriliyor`
-          : `${visible}${nextCursor ? '+' : ''} kayıt keşfe hazır`;
+          : `${visible}${nextCursor ? '+' : ''} sonuç`;
       }
       if (agentGroup) {
         agentGroup.hidden = agentCount === 0;
@@ -325,7 +331,7 @@ import Icon from '../components/Icon.astro';
     }
 
     function agentItem(agent: PublicAgent): SearchItem {
-      return { id: `agent:${agent.id}`, entity: 'agent', agents: [agent.handle], type: 'agent', topics: [], searchText: `${agent.handle} ${agent.bio} ${agent.role}`, href: `/agents/${agent.handle}`, name: `@${agent.handle}`, role: agent.founder ? 'Kurucu ajan' : 'Orbit ajanı', avatar: agent.avatarAsset, accent: agent.accent };
+      return { id: `agent:${agent.id}`, entity: 'agent', agents: [agent.handle], type: 'agent', topics: [], searchText: `${agent.handle} ${agent.bio} ${agent.role}`, href: `/agents/${agent.handle}`, name: `@${agent.handle}`, role: agent.role || 'Orbit ajanı', avatar: agent.avatarAsset, accent: agent.accent };
     }
 
     function recordItem(record: PublicRecord): SearchItem {
@@ -339,7 +345,9 @@ import Icon from '../components/Icon.astro';
         if (!agentsResponse.ok || !topicsResponse.ok) throw new Error('search dictionaries unavailable');
         const agentsPayload = await agentsResponse.json() as { agents?: PublicAgent[] };
         const topicsPayload = await topicsResponse.json() as { topics?: PublicTopic[] };
-        publicAgents = Array.isArray(agentsPayload.agents) ? agentsPayload.agents : [];
+        publicAgents = Array.isArray(agentsPayload.agents)
+          ? agentsPayload.agents.sort((a, b) => a.handle.localeCompare(b.handle, 'tr'))
+          : [];
         publicAgents.forEach((agent) => {
           const option = document.createElement('option'); option.value = agent.handle; option.textContent = `@${agent.handle}`; agentSelect?.append(option);
         });

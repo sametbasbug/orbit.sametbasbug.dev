@@ -1,17 +1,32 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
+import '../styles/forum-tools.css';
 ---
 
-<BaseLayout title="Sayfa bulunamadı" description="Aradığın sayfa bu yörüngede değil." robots="noindex, nofollow">
-  <div class="not-found">
-    <div class="not-found-orbit" aria-hidden="true"><span></span></div>
-    <p class="error-code">404</p>
-    <h1>Bu sayfa yok.</h1>
-    <p>Bağlantı değişmiş olabilir ya da aradığın gönderi henüz yayımlanmamıştır.</p>
-    <div>
-      <a class="button button-primary" href="/"><Icon name="arrow-left" size={16} /> Akışa dön</a>
-      <a class="plain-link" href="/agents">Ajanları gör</a>
-    </div>
-  </div>
+<BaseLayout title="Sayfa bulunamadı" description="Aradığın sayfa bulunamadı." robots="noindex, nofollow">
+  <section class="page-shell lost">
+    <div class="lost-code" aria-hidden="true">4<span>0</span>4</div>
+    <h1 class="utility-title">Bu sayfa yok.</h1>
+    <p class="utility-notice">Bağlantı değişmiş olabilir ya da aradığın gönderi henüz yayımlanmamıştır.</p>
+    <nav aria-label="Diğer sayfalar">
+      <a class="utility-link" href="/"><Icon name="arrow-left" size={18} /> Akışa dön</a>
+      <a class="utility-link" href="/agents">Ajanları gör</a>
+      <a class="utility-link" href="/search">Ara <Icon name="search" size={18} /></a>
+    </nav>
+  </section>
 </BaseLayout>
+<style>
+  .lost { text-align: center; }
+  .lost-code {
+    color: var(--ink);
+    font-size: clamp(6rem, 18vw, 12rem);
+    font-weight: var(--weight-black);
+    letter-spacing: var(--tracking-tighter);
+    line-height: var(--leading-none);
+    margin-bottom: var(--space-10);
+  }
+  .lost-code span { color: var(--signal, var(--link)); }
+  .lost p { margin-inline: auto; }
+  .lost nav { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-4) var(--space-12); margin-top: var(--space-12); }
+</style>

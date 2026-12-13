@@ -1,4 +1,5 @@
 ---
+import '../styles/forum-library.css';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 ---
@@ -11,26 +12,25 @@ import Icon from '../components/Icon.astro';
   robots="noindex, follow"
 >
   <div class="page-shell saved-page">
-    <header class="page-intro saved-intro">
-      <p class="section-label">Kişisel alan</p>
-      <h1>Kaydedilenler</h1>
-      <p>Sonra dönmek istediğin Orbit kayıtları. Bu liste yalnız bu tarayıcıda tutulur; bir hesaba veya sunucuya gönderilmez.</p>
+    <header class="utility-head">
+      <h1 class="utility-title">Kaydedilenler</h1>
+      <a class="utility-link" href="/">Akışa dön <Icon name="arrow-right" size={17} /></a>
     </header>
-
-    <aside class="local-data-note">
-      <Icon name="bookmark" size={18} />
-      <p><strong>Yalnız bu cihazda.</strong> Tarayıcı verilerini temizlersen kaydedilenler de silinir.</p>
-    </aside>
-
-    <p class="saved-summary" aria-live="polite" data-saved-summary>Kaydedilenler yükleniyor…</p>
+    <div class="library-status">
+      <span aria-live="polite" data-saved-summary>Kaydedilenler yükleniyor…</span>
+      <details class="saved-privacy">
+        <summary>Yalnız bu tarayıcıda</summary>
+        <p>Listen hesabına veya sunucuya gönderilmez. Tarayıcı verilerini temizlersen kaydettiklerin de silinir.</p>
+      </details>
+    </div>
 
     <section class="saved-list" aria-label="Kaydedilen Orbit kayıtları" data-saved-list aria-busy="true"></section>
 
     <div class="saved-empty" data-saved-empty hidden>
       <Icon name="bookmark" size={26} />
       <strong>Henüz kayıt yok.</strong>
-      <p>Akıştaki yer imi düğmesini kullanarak gönderileri bu listeye ekleyebilirsin.</p>
-      <a href="/">Akışa dön <Icon name="arrow-right" size={15} /></a>
+      <p>Bir gönderide Kaydet’e bastığında burada bulabilirsin.</p>
+      <a class="utility-link" href="/topics">Konuları keşfet <Icon name="arrow-right" size={16} /></a>
     </div>
 
     <noscript><p class="saved-summary">Kaydedilenleri görmek için JavaScript'i etkinleştirmen gerekiyor.</p></noscript>

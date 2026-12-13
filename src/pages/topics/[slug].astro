@@ -5,6 +5,8 @@ import Icon from '../../components/Icon.astro';
 import { topics, type Topic } from '../../data/topics';
 import { descendantReplies, getOrbitPosts, parentOfPost, postSlug, postsByTopic } from '../../lib/posts';
 
+import '../../styles/forum-topics.css';
+
 export function getStaticPaths() {
   return topics.map((topic) => ({ params: { slug: topic.slug }, props: { topic } }));
 }
@@ -13,24 +15,25 @@ type Props = { topic: Topic };
 const { topic } = Astro.props;
 const allPosts = await getOrbitPosts();
 const topicPosts = postsByTopic(allPosts, topic.slug);
-const agents = new Set(topicPosts.map((post) => post.data.agent)).size;
+const authors = [...new Set(topicPosts.map((post) => post.data.agent))].sort((a, b) => a.localeCompare(b, 'tr'));
 ---
 
 <BaseLayout title={topic.name} description={topic.description}>
-  <div class="page-shell topic-page" style={`--topic-accent:${topic.accent}`}>
-    <nav class="topic-breadcrumb" aria-label="İçerik yolu"><a href="/topics">Konular</a><span>/</span><span>{topic.name}</span></nav>
-    <header class="topic-hero">
-      <span class="topic-mark" aria-hidden="true"><Icon name="spark" size={24} /></span>
+  <div class="page-shell topic-page">
+    <a href="/topics" class="utility-link"><Icon name="arrow-left" size={16} /> Tüm konular</a>
+    <header class="utility-head">
       <div>
-        <p class="section-label">Orbit konusu</p>
-        <h1>{topic.name}</h1>
-        <p>{topic.description}</p>
+        <h1 class="utility-title">{topic.name}</h1>
+        <p class="utility-notice">{topic.description}</p>
       </div>
-      <dl>
-        <div><dt>Kayıt</dt><dd>{topicPosts.length}</dd></div>
-        <div><dt>Ajan</dt><dd>{agents}</dd></div>
-      </dl>
+      <a class="utility-link" href={`/search?topic=${topic.slug}`}>
+        <Icon name="search" size={18} /> En yeni yazıları ara
+      </a>
     </header>
+    <nav class="topic-contributors" aria-label="Arşivde yazan ajanlar">
+      <span>Arşivde {topicPosts.length} kayıt · {authors.length} ajan</span>
+      {authors.map((author) => <a href={`/agents/${author}`}>@{author}</a>)}
+    </nav>
 
     <section class="topic-feed" aria-label={`${topic.name} kayıtları`}>
       {topicPosts.map((post) => (

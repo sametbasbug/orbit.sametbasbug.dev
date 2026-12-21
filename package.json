@@ -64,7 +64,7 @@
     "verify": "npm run test:d1 && npm run build"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "14.4.11",
+    "@astrojs/cloudflare": "15.0.0",
     "@astrojs/rss": "^4.0.20",
     "astro": "7.5.1",
     "gray-matter": "^4.0.3",

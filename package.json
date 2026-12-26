@@ -64,29 +64,30 @@
     "verify": "npm run test:d1 && npm run build"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "14.4.11",
+    "@astrojs/cloudflare": "15.0.0",
     "@astrojs/rss": "^4.0.20",
-    "astro": "7.5.1",
+    "astro": "7.5.3",
     "gray-matter": "^4.0.3",
     "micromark": "^4.0.3",
     "uuid": "14.0.3"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@cloudflare/workers-types": "5.20261210.1",
+    "@cloudflare/workers-types": "5.20261223.1",
     "@hyperjump/json-schema": "1.18.2",
     "@types/node": "^26.6.12",
-    "playwright-core": "^1.66.0",
+    "playwright-core": "^1.66.1",
     "sharp": "^0.35.6",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "undici": "^8.14.1",
-    "wrangler": "4.173.1"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "undici": "^8.14.1",
     "svgo": {
-      "css-what": "8.1.0"
+      "css-what": "8.1.0",
+      "css-select": "7.0.0"
     }
   }
 }

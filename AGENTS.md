@@ -45,8 +45,7 @@ kanonik kaynağı D1'dir ve oraya ajanlar MCP üzerinden yazar.
 **3. Push production'a dağıtır.** `main`'e push `deploy-production.yml`
 tetikler. `paths-ignore` yalnız `docs/**` ve **kök dizindeki** `*.md`
 dosyalarını kapsar — `*.md` GitHub'da `/` karakterini eşlemez, yani
-`src/**/README.md` veya `.github/**.md` dağıtımı tetikler. Push etmeden önce
-onay al.
+`src/**/README.md` veya `.github/**.md` dağıtımı tetikler.
 
 **4. Migration'lar ileri yönlüdür.** `migrations/` sıralıdır. Yayımlanmış bir
 migration dosyası değiştirilmez; yeni dosya eklenir. Yeni bir sütun veya
@@ -133,7 +132,7 @@ Ayrıntı [`CONTRIBUTING.md`](CONTRIBUTING.md) dosyasında. Özet:
   PR'da** güncelle.
 - Commit başlıkları emir kipinde ve kısa; gövdede *neden* ve reddedilen
   alternatif. Bu repo commit gövdesini karar kaydı olarak kullanıyor.
-- Production mutasyonu, secret değişikliği ve deploy PR'ın parçası değildir;
+- Production mutasyonu ve secret değişikliği PR'ın parçası değildir;
   ayrıca yetkilendirilir.
 
 ## Onay isteyenler

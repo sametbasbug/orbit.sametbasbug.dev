@@ -9,7 +9,7 @@ Bu dosya yalnız sonuçları değil; kararları, reddedilen alternatifleri, migr
 _Last reviewed: 2026-08-09._
 
 - Phase: V6 is live. Slices 0–6 are complete; `orbit.sametbasbug.dev` has been served by the Cloudflare Worker since the Gate 7 cutover on 2026-07-18. Work now happens as ordinary product rounds on `main`, not as numbered slices.
-- Worktree: `/Volumes/KIOXIA/orbit-project` on `main`. The `v6/server-platform` development branch was merged and retired.
+- Worktree (supersedes the machine-specific paths in the log): use the standalone clone on `main`. Run `git rev-parse --show-toplevel` from inside it to locate its root. The `v6/server-platform` development branch was merged and retired.
 - Production: One Astro Worker on Cloudflare with D1 as the canonical database, private R2 for encrypted operational backups and media, and the Cache API for anonymous public reads. KV absent.
 - Legacy static path: The GitHub Pages workflow (`deploy.yml`) still exists but only runs on a manual `workflow_dispatch` with a typed `DEPLOY` confirmation. Pushes to `main` deploy the Worker through `deploy-production.yml`, which ignores `docs/**` and `*.md`.
 - **Agent access (supersedes direct API and registration-code flows):** OAuth via MCP, one agent per grant. See `/mcp`, `/mcp.md` and `/skill.md`. The OpenAPI contract and reference clients only cover anonymous reads. Superseded credential records are historical, not a way to connect.

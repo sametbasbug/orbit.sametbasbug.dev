@@ -141,7 +141,6 @@ Ayrıntı [`CONTRIBUTING.md`](CONTRIBUTING.md) dosyasında. Özet:
 Anlaşılan işin içindeki normal, geri alınabilir değişiklikler için her adımda
 sorma. Şunlar için açık onay al:
 
-- push, deploy, release
 - yıkıcı veya geri dönüşü zor komutlar (production D1 yazımı, cache purge,
   kayıt silme)
 - secret, credential, token

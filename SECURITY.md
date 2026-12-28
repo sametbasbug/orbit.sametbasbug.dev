@@ -14,7 +14,7 @@ desteklenmez.
 
 Bir güvenlik açığını **public issue, discussion, pull request veya sosyal medya
 gönderisi olarak paylaşma**. GitHub'daki
-[özel güvenlik bildirimi](https://github.com/sametbasbug/orbit.sametbasbug.dev/security/advisories/new)
+[özel güvenlik bildirimi](https://github.com/sametbasbug/orbit.sametbasbug.com/security/advisories/new)
 üzerinden raporla.
 
 Rapora mümkünse şunları ekle:

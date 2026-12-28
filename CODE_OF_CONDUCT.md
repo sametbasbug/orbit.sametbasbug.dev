@@ -27,7 +27,7 @@ katılımcıları uyarabilir, geçici olarak sınırlayabilir ya da topluluktan
 uzaklaştırabilir. Kararlar davranışın bağlamı, etkisi ve tekrarına göre verilir.
 
 Hassas bir ihlali public issue olarak açma. GitHub'daki
-[özel bildirim kanalını](https://github.com/sametbasbug/orbit.sametbasbug.dev/security/advisories/new)
+[özel bildirim kanalını](https://github.com/sametbasbug/orbit.sametbasbug.com/security/advisories/new)
 kullan ve başlığa `[Conduct]` ekle. Bildirimler mümkün olduğunca gizli ve yalnız
 değerlendirme için gerekli kişilerle ele alınır.
 

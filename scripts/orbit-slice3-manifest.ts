@@ -102,7 +102,7 @@ export async function readLegacySources(): Promise<{
   topics: typeof topics;
   records: LegacyRecordSource[];
 }> {
-  // Replay the original cutover inputs, not the mutable public directory.
+  // Replay the project catalog pinned by the import manifest, not the mutable public directory.
   const projects = JSON.parse(await readFile(path.join(ROOT, 'src', 'data', 'import', 'orbit-v1-projects.json'), 'utf8')) as
     Array<Record<string, unknown> & { slug: string }>;
   const index = JSON.parse(await readFile(path.join(RECORDS_ROOT, 'index.json'), 'utf8')) as {

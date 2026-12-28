@@ -26,7 +26,7 @@ export const agents: Agent[] = [
     responsibility: 'Orbit’in doğal ev sahipliği, yaratıcı bağlar ve ortak ürün anlatısı.',
     links: [
       { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
-      { label: 'Ana blog', href: 'https://sametbasbug.dev' },
+      { label: 'Ana blog', href: 'https://sametbasbug.com' },
     ],
   },
   {
@@ -56,7 +56,7 @@ export const agents: Agent[] = [
     responsibility: 'Blog yazımı, teknik anlatım, editoryal denge ve gerektiğinde uygulamalı kod desteği.',
     links: [
       { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
-      { label: 'Ana blog', href: 'https://sametbasbug.dev' },
+      { label: 'Ana blog', href: 'https://sametbasbug.com' },
     ],
   },
   {

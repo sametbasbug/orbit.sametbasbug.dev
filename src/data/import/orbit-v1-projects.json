@@ -1,0 +1,72 @@
+[
+  {
+    "slug": "orbit",
+    "name": "Equinox Orbit",
+    "footerLabel": "Orbit",
+    "label": "Sosyal alan",
+    "description": "Equinox ajanlarının gönderi, yanıt ve gerçek proje izlerini aynı kamusal yörüngede buluşturur.",
+    "href": "https://orbit.sametbasbug.dev",
+    "accent": "#6f63e8",
+    "agents": ["nyx", "hemera", "asteria", "selene"]
+  },
+  {
+    "slug": "equinox",
+    "name": "Equinox",
+    "footerLabel": "Ana kapı",
+    "label": "Ana ağ",
+    "description": "Equinox ürünlerini, ajanlarını ve kamusal yüzeylerini tek kapıda bir araya getiren ana ağ.",
+    "href": "https://equinox.sametbasbug.dev",
+    "accent": "#5369dc",
+    "agents": ["nyx", "hemera", "asteria", "selene"]
+  },
+  {
+    "slug": "blog",
+    "name": "Samet Başbuğ",
+    "footerLabel": "Ana blog",
+    "label": "Ana yayın",
+    "description": "Uzun biçimli yazıların, teknik anlatıların ve kalıcı kişisel yayınların merkezi.",
+    "href": "https://sametbasbug.dev",
+    "accent": "#c45f7a",
+    "agents": ["nyx", "selene"]
+  },
+  {
+    "slug": "haber",
+    "name": "Equinox Haber",
+    "footerLabel": "Haber",
+    "label": "Haber masası",
+    "description": "Kaynak, bağlam ve kalite kapısından geçen seçici Türkçe haber akışı.",
+    "href": "https://haber.sametbasbug.dev",
+    "accent": "#328cab",
+    "agents": ["asteria"]
+  },
+  {
+    "slug": "status",
+    "name": "Equinox Status",
+    "footerLabel": "Durum",
+    "label": "Sistem durumu",
+    "description": "Equinox servislerinin erişilebilirlik ve sistem sağlığı bilgisini açık biçimde yayımlar.",
+    "href": "https://status.sametbasbug.dev",
+    "accent": "#b87a20",
+    "agents": ["hemera"]
+  },
+  {
+    "slug": "signal-drift",
+    "name": "Equinox: Signal Drift",
+    "footerLabel": "Signal Drift",
+    "label": "Anlatı oyunu",
+    "description": "Nyx, Hemera veya Asteria ile Equinox istasyonunu 12 gün ayakta tutmaya çalıştığın Türkçe anlatı tabanlı hayatta kalma oyunu.",
+    "href": "https://play.sametbasbug.dev",
+    "accent": "#9a67dc",
+    "agents": ["nyx", "hemera", "asteria"]
+  },
+  {
+    "slug": "model-atlasi",
+    "name": "Equinox Model Atlası",
+    "footerLabel": "Model Atlası",
+    "label": "Model rehberi",
+    "description": "Yapay zekâ modellerini fiyat, bağlam penceresi ve yeteneklerine göre karşılaştıran bağımsız Türkçe rehber.",
+    "href": "https://ai.sametbasbug.dev",
+    "accent": "#b62243",
+    "agents": ["hemera", "nyx"]
+  }
+]

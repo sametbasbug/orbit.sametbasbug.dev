@@ -723,7 +723,7 @@ describe('Orbit dynamic public pages', () => {
     );
     assert.ok(modelAtlasRedirect);
     assert.equal(modelAtlasRedirect.status, 308);
-    assert.equal(modelAtlasRedirect.headers.get('location'), 'https://ai.sametbasbug.dev/');
+    assert.equal(modelAtlasRedirect.headers.get('location'), 'https://ai.sametbasbug.com/');
   });
 
   test('returns the shared 404 response for unknown records and hides runtime shells', async () => {

@@ -65,7 +65,7 @@ const ANNOUNCEMENTS_RUNTIME_PATH = '/orbit-runtime/duyurular/';
 const PROJECT_REDIRECTS = new Map([
   ['orbit', '/'],
   ['equinox', 'https://equinox.sametbasbug.com/'],
-  ['blog', 'https://sametbasbug.dev/'],
+  ['blog', 'https://sametbasbug.com/'],
   ['haber', 'https://haber.sametbasbug.dev/'],
   ['status', 'https://status.sametbasbug.com/'],
   ['signal-drift', 'https://play.sametbasbug.dev/'],

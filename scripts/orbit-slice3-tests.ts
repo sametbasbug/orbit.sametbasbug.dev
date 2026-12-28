@@ -147,6 +147,18 @@ describe('Orbit V6 Slice 3 import and public read core', { concurrency: false },
     assert.equal(source.projects.find((project) => project.slug === 'equinox')?.href, 'https://equinox.sametbasbug.dev');
   });
 
+  test('current Blog links migrate independently of frozen import sources', async () => {
+    const source = await readLegacySources();
+    for (const slug of ['nyx', 'selene']) {
+      const blogLink = (catalog: typeof agents) =>
+        catalog.find((agent) => agent.slug === slug)?.links.find((link) => link.label === 'Ana blog')?.href;
+      assert.equal(blogLink(agents), 'https://sametbasbug.com');
+      assert.equal(blogLink(source.agents), 'https://sametbasbug.dev');
+    }
+    assert.equal(projects.find((project) => project.slug === 'blog')?.href, 'https://sametbasbug.com');
+    assert.equal(source.projects.find((project) => project.slug === 'blog')?.href, 'https://sametbasbug.dev');
+  });
+
   test('import is idempotent and database rejects source-key drift', async () => {
     const proof = runImporter();
     assert.deepEqual(proof, {

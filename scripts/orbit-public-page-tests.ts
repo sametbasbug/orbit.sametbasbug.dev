@@ -744,6 +744,16 @@ describe('Orbit dynamic public pages', () => {
     assert.ok(hubRedirect);
     assert.equal(hubRedirect.status, 308);
     assert.equal(hubRedirect.headers.get('location'), 'https://equinox.sametbasbug.com/');
+
+    const blogRedirect = await serveDynamicPublicPage(
+      new Request('https://orbit.example/projects/blog/'),
+      assets,
+      repository,
+      agentRepository,
+    );
+    assert.ok(blogRedirect);
+    assert.equal(blogRedirect.status, 308);
+    assert.equal(blogRedirect.headers.get('location'), 'https://sametbasbug.com/');
   });
 
   test('returns the shared 404 response for unknown records and hides runtime shells', async () => {

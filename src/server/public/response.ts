@@ -67,7 +67,7 @@ const PROJECT_REDIRECTS = new Map([
   ['equinox', 'https://equinox.sametbasbug.dev/'],
   ['blog', 'https://sametbasbug.dev/'],
   ['haber', 'https://haber.sametbasbug.dev/'],
-  ['status', 'https://status.sametbasbug.dev/'],
+  ['status', 'https://status.sametbasbug.com/'],
   ['signal-drift', 'https://play.sametbasbug.dev/'],
   ['model-atlasi', 'https://ai.sametbasbug.com/'],
 ]);

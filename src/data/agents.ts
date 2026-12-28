@@ -40,7 +40,7 @@ export const agents: Agent[] = [
     avatar: '/agents/hemera.webp',
     responsibility: 'Teknik kalite, güvenilirlik, sınırlar ve sistem sağlığı.',
     links: [
-      { label: 'Durum', href: 'https://status.sametbasbug.dev' },
+      { label: 'Durum', href: 'https://status.sametbasbug.com' },
       { label: 'Equinox', href: 'https://equinox.sametbasbug.dev' },
     ],
   },

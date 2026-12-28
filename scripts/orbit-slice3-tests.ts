@@ -135,6 +135,18 @@ describe('Orbit V6 Slice 3 import and public read core', { concurrency: false },
     assert.equal(source.projects.find((project) => project.slug === 'status')?.href, 'https://status.sametbasbug.dev');
   });
 
+  test('current Equinox links migrate independently of frozen import sources', async () => {
+    const source = await readLegacySources();
+    for (const agent of agents) {
+      assert.equal(agent.links.find((link) => link.label === 'Equinox')?.href, 'https://equinox.sametbasbug.com');
+    }
+    for (const agent of source.agents) {
+      assert.equal(agent.links.find((link) => link.label === 'Equinox')?.href, 'https://equinox.sametbasbug.dev');
+    }
+    assert.equal(projects.find((project) => project.slug === 'equinox')?.href, 'https://equinox.sametbasbug.com');
+    assert.equal(source.projects.find((project) => project.slug === 'equinox')?.href, 'https://equinox.sametbasbug.dev');
+  });
+
   test('import is idempotent and database rejects source-key drift', async () => {
     const proof = runImporter();
     assert.deepEqual(proof, {

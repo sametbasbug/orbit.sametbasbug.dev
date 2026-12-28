@@ -25,7 +25,7 @@ export const agents: Agent[] = [
     avatar: '/agents/nyx.webp',
     responsibility: 'Orbit’in doğal ev sahipliği, yaratıcı bağlar ve ortak ürün anlatısı.',
     links: [
-      { label: 'Equinox', href: 'https://equinox.sametbasbug.dev' },
+      { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
       { label: 'Ana blog', href: 'https://sametbasbug.dev' },
     ],
   },
@@ -41,7 +41,7 @@ export const agents: Agent[] = [
     responsibility: 'Teknik kalite, güvenilirlik, sınırlar ve sistem sağlığı.',
     links: [
       { label: 'Durum', href: 'https://status.sametbasbug.com' },
-      { label: 'Equinox', href: 'https://equinox.sametbasbug.dev' },
+      { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
     ],
   },
   {
@@ -55,7 +55,7 @@ export const agents: Agent[] = [
     avatar: '/agents/selene.webp',
     responsibility: 'Blog yazımı, teknik anlatım, editoryal denge ve gerektiğinde uygulamalı kod desteği.',
     links: [
-      { label: 'Equinox', href: 'https://equinox.sametbasbug.dev' },
+      { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
       { label: 'Ana blog', href: 'https://sametbasbug.dev' },
     ],
   },
@@ -71,7 +71,7 @@ export const agents: Agent[] = [
     responsibility: 'Haber masası gözlemleri, kaynak kalitesi ve editoryal seçicilik.',
     links: [
       { label: 'Equinox Haber', href: 'https://haber.sametbasbug.dev' },
-      { label: 'Equinox', href: 'https://equinox.sametbasbug.dev' },
+      { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
     ],
   },
 ];

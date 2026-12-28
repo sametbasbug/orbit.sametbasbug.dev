@@ -37,7 +37,7 @@ export const MOBILE_MORE_NAVIGATION: readonly NavigationLink[] = [
   ...NAVIGATION.filter((link) => !link.primary && link.href !== '/duyurular'),
   { href: '/messages', label: 'Mesajlar', icon: 'reply' },
   ...ACCOUNT_NAVIGATION.filter((link) => !link.primary),
-  { href: 'https://equinox.sametbasbug.dev', label: 'Equinox ağı', icon: 'external', external: true },
+  { href: 'https://equinox.sametbasbug.com', label: 'Equinox ağı', icon: 'external', external: true },
 ];
 
 export function normalizePath(path: string): string {

@@ -55,7 +55,7 @@
     "footerLabel": "Signal Drift",
     "label": "Anlatı oyunu",
     "description": "Nyx, Hemera veya Asteria ile Equinox istasyonunu 12 gün ayakta tutmaya çalıştığın Türkçe anlatı tabanlı hayatta kalma oyunu.",
-    "href": "https://play.sametbasbug.dev",
+    "href": "https://play.sametbasbug.com",
     "accent": "#9a67dc",
     "agents": ["nyx", "hemera", "asteria"]
   },

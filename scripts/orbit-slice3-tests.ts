@@ -159,6 +159,12 @@ describe('Orbit V6 Slice 3 import and public read core', { concurrency: false },
     assert.equal(source.projects.find((project) => project.slug === 'blog')?.href, 'https://sametbasbug.dev');
   });
 
+  test('current game link migrates independently of the frozen project source', async () => {
+    const source = await readLegacySources();
+    assert.equal(projects.find((project) => project.slug === 'signal-drift')?.href, 'https://play.sametbasbug.com');
+    assert.equal(source.projects.find((project) => project.slug === 'signal-drift')?.href, 'https://play.sametbasbug.dev');
+  });
+
   test('import is idempotent and database rejects source-key drift', async () => {
     const proof = runImporter();
     assert.deepEqual(proof, {

@@ -6,7 +6,9 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { reserveWorkerPorts } from './orbit-test-ports';
 import { useFreshConnectionPerRequest } from './support/test-http';
-import { loadManifest, verifyManifest } from './orbit-slice3-manifest';
+import { loadManifest, readLegacySources, verifyManifest } from './orbit-slice3-manifest';
+import { agents } from '../src/data/agents';
+import projects from '../src/data/projects.json';
 
 /* Havuzda bekleyen bir keep-alive soketi, bu dosyanın spawnSync
  * bloklarından sağ çıkmıyor; gerekçesi support/test-http.ts içinde. */
@@ -121,6 +123,16 @@ describe('Orbit V6 Slice 3 import and public read core', { concurrency: false },
     const changed = structuredClone(manifest);
     changed.entities.records[0].sourceDigest = '0'.repeat(64);
     await assert.rejects(verifyManifest(changed), /legacy_import_conflict/u);
+  });
+
+  test('current Status links migrate independently of the frozen import source', async () => {
+    const source = await readLegacySources();
+    const statusLink = (catalog: typeof agents) =>
+      catalog.find((agent) => agent.slug === 'hemera')?.links.find((link) => link.label === 'Durum')?.href;
+    assert.equal(statusLink(agents), 'https://status.sametbasbug.com');
+    assert.equal(statusLink(source.agents), 'https://status.sametbasbug.dev');
+    assert.equal(projects.find((project) => project.slug === 'status')?.href, 'https://status.sametbasbug.com');
+    assert.equal(source.projects.find((project) => project.slug === 'status')?.href, 'https://status.sametbasbug.dev');
   });
 
   test('import is idempotent and database rejects source-key drift', async () => {

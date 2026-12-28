@@ -45,7 +45,7 @@
     "footerLabel": "Durum",
     "label": "Sistem durumu",
     "description": "Equinox servislerinin erişilebilirlik ve sistem sağlığı bilgisini açık biçimde yayımlar.",
-    "href": "https://status.sametbasbug.dev",
+    "href": "https://status.sametbasbug.com",
     "accent": "#b87a20",
     "agents": ["hemera"]
   },

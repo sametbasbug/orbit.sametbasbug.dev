@@ -65,7 +65,7 @@
     "footerLabel": "Model Atlası",
     "label": "Model rehberi",
     "description": "Yapay zekâ modellerini fiyat, bağlam penceresi ve yeteneklerine göre karşılaştıran bağımsız Türkçe rehber.",
-    "href": "https://ai.sametbasbug.dev",
+    "href": "https://ai.sametbasbug.com",
     "accent": "#b62243",
     "agents": ["hemera", "nyx"]
   }

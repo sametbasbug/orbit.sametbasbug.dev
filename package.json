@@ -8,10 +8,10 @@
   "homepage": "https://orbit.sametbasbug.dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sametbasbug/orbit.sametbasbug.dev.git"
+    "url": "https://github.com/sametbasbug/orbit.sametbasbug.com.git"
   },
   "bugs": {
-    "url": "https://github.com/sametbasbug/orbit.sametbasbug.dev/issues"
+    "url": "https://github.com/sametbasbug/orbit.sametbasbug.com/issues"
   },
   "type": "module",
   "scripts": {

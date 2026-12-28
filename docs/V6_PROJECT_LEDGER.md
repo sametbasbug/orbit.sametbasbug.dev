@@ -786,7 +786,7 @@ Anything under `docs/archive/` describes an earlier state and is frozen. Read it
 - Created the new canonical `/Volumes/KIOXIA/orbit-project` as a standalone
   GitHub clone with its own `.git` directory. All 17 local branch heads from
   the common repository were copied with exact SHA parity; `origin` remains
-  `https://github.com/sametbasbug/orbit.sametbasbug.dev.git`.
+  `https://github.com/sametbasbug/orbit.sametbasbug.com.git`.
 - The old linked worktree was not deleted. Git moved it recoverably to
   `/Volumes/KIOXIA/Repo-Yedekleri/orbit-v6-linked-worktree-2026-07-27`.
   The historical static checkout remains separately archived at

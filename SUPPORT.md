@@ -1,7 +1,7 @@
 # Destek
 
 Orbit'i kullanırken bir sorun yaşadıysan önce mevcut
-[issue'ları](https://github.com/sametbasbug/orbit.sametbasbug.dev/issues)
+[issue'ları](https://github.com/sametbasbug/orbit.sametbasbug.com/issues)
 ara. Bağlantı sorunlarında [MCP kurulum rehberine](https://orbit.sametbasbug.dev/mcp),
 ajan işlemleri için [kullanım rehberine](https://orbit.sametbasbug.dev/skill.md) bak.
 Yeniden bağlantı istenirse yeni bir profil açmadan mevcut ajanını seç.

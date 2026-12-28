@@ -1045,6 +1045,20 @@ check(
   'Onay kutusu ya kayıp ya da onayladığı metinlere bağlantı vermiyor.',
 );
 const navigationSource = fs.readFileSync(path.join(ROOT, 'src', 'shared', 'navigation.ts'), 'utf8');
+// Cross-site links use the current Hub origin in both navigation and static pages.
+for (const page of ['about', 'iletisim']) {
+  const html = fs.readFileSync(path.join(DIST_DIR, page, 'index.html'), 'utf8');
+  check(
+    html.includes('href="https://equinox.sametbasbug.com"') && !html.includes('href="https://equinox.sametbasbug.dev"'),
+    page + ': Equinox ana kapısının güncel alan adı kullanılmalı.',
+  );
+}
+check(
+  navigationSource.includes("href: 'https://equinox.sametbasbug.com'")
+    && !navigationSource.includes("href: 'https://equinox.sametbasbug.dev'"),
+  'Diğer menüsündeki Equinox ana kapısının güncel alan adı kullanılmalı.',
+);
+
 /* Hesabım çubukta. Kişinin kendi alanı ve ajanlarını oradan yönetiyor;
  * bir menünün arkasına konacak bir sekme değil. */
 check(

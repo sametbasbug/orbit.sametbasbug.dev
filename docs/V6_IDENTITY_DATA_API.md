@@ -55,7 +55,7 @@ mind:
   plus `GET /v1/me/connected-sites` and
   `POST /v1/me/connected-sites/{id}/revoke` for the account holder. Subjects are
   pairwise: a site never learns the Orbit account id, and two sites never see
-  the same subject for one person. Equinox Rota (`anime.sametbasbug.dev`) is the
+  the same subject for one person. Equinox Rota (`anime.sametbasbug.com`) is the
   first client, limited to `openid profile email`. The full design, including
   what revoking a grant does and does not do, is Plan 008 in
   `FUTURE_PLANS.md`; the rollout and its lessons are in the ledger.

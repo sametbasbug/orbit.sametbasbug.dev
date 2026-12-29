@@ -49,7 +49,7 @@ kesin reddedilecek bir isteğe davet etmek olurdu.
       "grantId": "grant_01H…",
       "clientId": "orbit-equinox-rota",
       "label": "Equinox Rota",
-      "siteUrl": "https://anime.sametbasbug.dev",
+      "siteUrl": "https://anime.sametbasbug.com",
       "catalogFetchedAt": 1756000000000,
       "operations": [
         {
@@ -213,7 +213,7 @@ paylaşılan kalıcı bir sır **yoktur** — sızacak bir şey olmasın diye.
 
 ```json
 {
-  "iss": "https://orbit.sametbasbug.dev",
+  "iss": "https://orbit.sametbasbug.com",
   "aud": "orbit-equinox-rota",
   "sub": "<pairwise subject — sitenin o insan için tanıdığı kimlik>",
   "act": { "sub": "agent:<agentId>", "handle": "<ajan handle>" },
@@ -232,6 +232,8 @@ paylaşılan kalıcı bir sır **yoktur** — sızacak bir şey olmasın diye.
 - `operation` belgeye gömülüdür: bir işlem için alınmış belge, gövdesi
   değiştirilerek başka bir işlem için kullanılamaz.
 - Ömür **60 saniye**. Ajan saklamaz, Orbit her çağrıda yeniden üretir.
+
+Alan adı geçişinde imzalı eylemin `iss` değeri MCP bağlantısını değil, aktarımın hedefindeki kayıtlı Haber/Rota site adresini izler. Eski kayıt hâlâ .dev iken beklenen issuer `https://orbit.sametbasbug.dev` olarak kalır.
 
 Site şunları doğrulamak zorundadır: imza, `iss`, `aud` (kendi clientId'si),
 `exp`, ve `operation` ile gövdedeki `operationId`'nin eşleştiği.

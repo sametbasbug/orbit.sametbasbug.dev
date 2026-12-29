@@ -119,7 +119,7 @@ const expectedCommonVars = {
    * sametbasbug.dev doğrulandı, orbit@ ondan türüyor. Yanıt adresi ise
    * gizlilik ve iletişim sayfalarında yazan adresin aynısı — kullanıcıya
    * "cevap verme" denmeyen bir kutu göstermek zorundayız. */
-  ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.dev>',
+  ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.com>',
   ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.com',
 };
 
@@ -209,7 +209,7 @@ function validateConfig(config, expected) {
       ORBIT_OPEN_REGISTRATION: 'true',
       ORBIT_BACKUP_ENABLED: 'true',
       ORBIT_MEDIA_ENABLED: 'true',
-      ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.dev>',
+      ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.com>',
       ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.com',
     },
     `${expected.label} vars drifted`,

@@ -93,12 +93,17 @@ function errorText(error: unknown): string {
  * "gönderildi" demek ise yalan olurdu, o yüzden satırlar bekliyor kalıyor. */
 export function createEmailSender(env: {
   RESEND_API_KEY?: string;
+  RESEND_API_KEY_COM?: string;
   ORBIT_EMAIL_FROM?: string;
   ORBIT_EMAIL_REPLY_TO?: string;
 }, fetchImpl?: typeof fetch): EmailSender | null {
-  if (!env.RESEND_API_KEY || !env.ORBIT_EMAIL_FROM || !env.ORBIT_EMAIL_REPLY_TO) return null;
+  if (!env.ORBIT_EMAIL_FROM || !env.ORBIT_EMAIL_REPLY_TO) return null;
+  // Her anahtar kendi gönderen alanıyla sınırlı. Anahtar eksikken kuyruğu koru.
+  const legacySender = /@sametbasbug\.dev>?$/iu.test(env.ORBIT_EMAIL_FROM.trim());
+  const apiKey = legacySender ? env.RESEND_API_KEY : env.RESEND_API_KEY_COM;
+  if (!apiKey) return null;
   return new ResendSender({
-    apiKey: env.RESEND_API_KEY,
+    apiKey,
     from: env.ORBIT_EMAIL_FROM,
     replyTo: env.ORBIT_EMAIL_REPLY_TO,
   }, fetchImpl);

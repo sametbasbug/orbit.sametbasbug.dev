@@ -19,7 +19,7 @@
     "ORBIT_BACKUP_ENABLED": "true",
     "ORBIT_MEDIA_ENABLED": "true",
     "ORBIT_EMAIL_FROM": "Orbit <orbit@sametbasbug.dev>",
-    "ORBIT_EMAIL_REPLY_TO": "iletisim@sametbasbug.dev"
+    "ORBIT_EMAIL_REPLY_TO": "iletisim@sametbasbug.com"
   },
   "d1_databases": [
     {

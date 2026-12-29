@@ -7,7 +7,7 @@
  * adres, KVKK başvurusu yapmak isteyen birinin ulaşamaması demektir.
  */
 
-export const ORBIT_CONTACT_EMAIL = 'iletisim@sametbasbug.dev';
+export const ORBIT_CONTACT_EMAIL = 'iletisim@sametbasbug.com';
 
 /* KVKK'nın veri sorumlusu olarak aradığı kimlik. Tüzel kişilik yok;
  * sorumlu gerçek kişidir ve metinlerde öyle görünür. */

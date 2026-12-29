@@ -185,7 +185,7 @@ for (const [name, file] of Object.entries(legalPages)) {
   if (!fs.existsSync(file)) continue;
   legalHtml[name] = fs.readFileSync(file, 'utf8');
   check(
-    legalHtml[name].includes('iletisim@sametbasbug.dev'),
+    legalHtml[name].includes('iletisim@sametbasbug.com'),
     `/${name} sayfasında iletişim adresi görünmüyor.`,
   );
 }
@@ -199,7 +199,7 @@ for (const name of Object.keys(legalPages)) {
     `${name}.astro iletişim bilgisini paylaşılan kaynaktan almıyor.`,
   );
   check(
-    !source.includes('@sametbasbug.dev'),
+    !/@sametbasbug\.(?:com|dev)\b/i.test(source),
     `${name}.astro içine e-posta adresi elle yazılmış; adres değişince bu sayfa geride kalır.`,
   );
 }

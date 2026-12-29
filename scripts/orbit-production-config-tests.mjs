@@ -120,7 +120,7 @@ const expectedCommonVars = {
    * gizlilik ve iletişim sayfalarında yazan adresin aynısı — kullanıcıya
    * "cevap verme" denmeyen bir kutu göstermek zorundayız. */
   ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.dev>',
-  ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.dev',
+  ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.com',
 };
 
 const expectedResources = {
@@ -210,7 +210,7 @@ function validateConfig(config, expected) {
       ORBIT_BACKUP_ENABLED: 'true',
       ORBIT_MEDIA_ENABLED: 'true',
       ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.dev>',
-      ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.dev',
+      ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.com',
     },
     `${expected.label} vars drifted`,
   );

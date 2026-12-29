@@ -116,7 +116,7 @@ const expectedCommonVars = {
      dokunmayı gerektiriyor, yani kimse yanlışlıkla değiştiremiyor. */
   ORBIT_OPEN_REGISTRATION: 'true',
   /* Gönderen adresi doğrulanmış alan adıyla eşleşmek zorunda: Resend'de
-   * sametbasbug.dev doğrulandı, orbit@ ondan türüyor. Yanıt adresi ise
+   * sametbasbug.com doğrulandı, orbit@ ondan türüyor. Yanıt adresi ise
    * gizlilik ve iletişim sayfalarında yazan adresin aynısı — kullanıcıya
    * "cevap verme" denmeyen bir kutu göstermek zorundayız. */
   ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.com>',

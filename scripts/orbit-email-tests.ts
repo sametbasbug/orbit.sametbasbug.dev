@@ -72,20 +72,21 @@ describe('giden posta', { concurrency: false }, () => {
     }));
   });
 
-  test('gönderen değiştiğinde diğer alanın anahtarı kullanılmaz', async () => {
-    const options = { ORBIT_EMAIL_REPLY_TO: 'reply@example.test' };
-    const primary = { ...options, ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.com>' };
-    const legacy = { ...options, ORBIT_EMAIL_FROM: 'orbit@sametbasbug.dev' };
-    assert.equal(createEmailSender({ ...primary, RESEND_API_KEY: 'old' }), null);
-    assert.equal(createEmailSender({ ...legacy, RESEND_API_KEY_COM: 'new' }), null);
-    for (const [config, expectedKey] of [[primary, 'new'], [legacy, 'old']] as const) {
-      const sender = createEmailSender({ ...config, RESEND_API_KEY_COM: 'new', RESEND_API_KEY: 'old' }, async (_input, init) => {
-        assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${expectedKey}`);
-        return Response.json({ id: 'test' });
-      });
-      assert.ok(sender);
-      assert.deepEqual(await sender.send({ to: 'a@example.test', subject: 's', bodyText: 'b', unsubscribable: false }), { outcome: 'sent' });
-    }
+  test('üretim göndereni .com anahtarı ve yanıt adresini kullanır', async () => {
+    const config = {
+      ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.com>',
+      ORBIT_EMAIL_REPLY_TO: 'iletisim@sametbasbug.com',
+    };
+    assert.equal(createEmailSender(config), null);
+    const sender = createEmailSender({ ...config, RESEND_API_KEY_COM: 'new' }, async (_input, init) => {
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer new');
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.from, config.ORBIT_EMAIL_FROM);
+      assert.equal(body.reply_to, config.ORBIT_EMAIL_REPLY_TO);
+      return Response.json({ id: 'test' });
+    });
+    assert.ok(sender);
+    assert.deepEqual(await sender.send({ to: 'a@example.test', subject: 's', bodyText: 'b', unsubscribable: false }), { outcome: 'sent' });
   });
 
   test('posta metinleri kapatma yolunu doğru anlatır', async () => {

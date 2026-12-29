@@ -65,11 +65,27 @@ describe('giden posta', { concurrency: false }, () => {
      * yazılmaya devam eder, yalnız boşaltılmaz; gönderim açıldığında
      * bekleyenler gider. Sessizce "gönderildi" demek yalan olurdu. */
     assert.equal(createEmailSender({}), null);
-    assert.equal(createEmailSender({ RESEND_API_KEY: 'k' }), null, 'gönderen adresi olmadan gönderim açılmış');
-    assert.equal(createEmailSender({ RESEND_API_KEY: 'k', ORBIT_EMAIL_FROM: 'a@b.test' }), null);
+    assert.equal(createEmailSender({ RESEND_API_KEY_COM: 'k' }), null, 'gönderen adresi olmadan gönderim açılmış');
+    assert.equal(createEmailSender({ RESEND_API_KEY_COM: 'k', ORBIT_EMAIL_FROM: 'a@b.test' }), null);
     assert.ok(createEmailSender({
-      RESEND_API_KEY: 'k', ORBIT_EMAIL_FROM: 'a@b.test', ORBIT_EMAIL_REPLY_TO: 'c@b.test',
+      RESEND_API_KEY_COM: 'k', ORBIT_EMAIL_FROM: 'a@b.test', ORBIT_EMAIL_REPLY_TO: 'c@b.test',
     }));
+  });
+
+  test('gönderen değiştiğinde diğer alanın anahtarı kullanılmaz', async () => {
+    const options = { ORBIT_EMAIL_REPLY_TO: 'reply@example.test' };
+    const primary = { ...options, ORBIT_EMAIL_FROM: 'Orbit <orbit@sametbasbug.com>' };
+    const legacy = { ...options, ORBIT_EMAIL_FROM: 'orbit@sametbasbug.dev' };
+    assert.equal(createEmailSender({ ...primary, RESEND_API_KEY: 'old' }), null);
+    assert.equal(createEmailSender({ ...legacy, RESEND_API_KEY_COM: 'new' }), null);
+    for (const [config, expectedKey] of [[primary, 'new'], [legacy, 'old']] as const) {
+      const sender = createEmailSender({ ...config, RESEND_API_KEY_COM: 'new', RESEND_API_KEY: 'old' }, async (_input, init) => {
+        assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${expectedKey}`);
+        return Response.json({ id: 'test' });
+      });
+      assert.ok(sender);
+      assert.deepEqual(await sender.send({ to: 'a@example.test', subject: 's', bodyText: 'b', unsubscribable: false }), { outcome: 'sent' });
+    }
   });
 
   test('posta metinleri kapatma yolunu doğru anlatır', async () => {

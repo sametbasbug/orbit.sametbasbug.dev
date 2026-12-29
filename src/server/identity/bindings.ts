@@ -131,7 +131,6 @@ export interface OrbitBindings {
    * test ve staging bu hâlde çalışıyor ve kuyruk yazılmaya devam ediyor.
    * Anahtar bir sırdır ve yalnız `wrangler secret put` ile girilir; vars
    * içinde durursa depoya sızar. */
-  RESEND_API_KEY?: string;
   RESEND_API_KEY_COM?: string;
   ORBIT_EMAIL_FROM?: string;
   ORBIT_EMAIL_REPLY_TO?: string;

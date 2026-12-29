@@ -48,9 +48,9 @@ const UYE_ID = '019f7100-0000-7000-8000-0000000000a2';
 const HABER = {
   clientId: 'orbit-haber',
   label: 'Equinox Haber',
-  siteUrl: 'https://haber.sametbasbug.dev',
+  siteUrl: 'https://haber.sametbasbug.com',
   scopes: ['openid', 'profile'],
-  redirectUris: ['https://haber.sametbasbug.dev/giris/orbit/donus'],
+  redirectUris: ['https://haber.sametbasbug.com/giris/orbit/donus', 'https://haber.sametbasbug.dev/giris/orbit/donus'],
   environment: 'production',
 };
 const HABER_SIRRI = 'haber-client-secret-value-at-least-32-bytes';

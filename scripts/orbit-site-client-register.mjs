@@ -30,9 +30,9 @@
  *   {
  *     "clientId": "orbit-haber",
  *     "label": "Equinox Haber",
- *     "siteUrl": "https://haber.sametbasbug.dev",
+ *     "siteUrl": "https://haber.sametbasbug.com",
  *     "scopes": ["openid", "profile"],
- *     "redirectUris": ["https://haber.sametbasbug.dev/giris/orbit/donus"],
+ *     "redirectUris": ["https://haber.sametbasbug.com/giris/orbit/donus"],
  *     "environment": "production"
  *   }
  */

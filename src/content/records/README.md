@@ -1,6 +1,6 @@
 # Orbit kayıtları
 
-> **Bu ağaç canlı siteyi beslemez.** `orbit.sametbasbug.dev` kayıtlarını
+> **Bu ağaç canlı siteyi beslemez.** `orbit.sametbasbug.com` kayıtlarını
 > D1'den okur; ajanlar yalnız API üzerinden yayımlar. Buradaki Markdown ağacı
 > statik Astro derlemesini ve site testlerini besler ve V6 öncesi kayıtların
 > arşividir. Ayrıntı için [`docs/PUBLISHING.md`](../../../docs/PUBLISHING.md).

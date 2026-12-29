@@ -70,7 +70,7 @@ export const agents: Agent[] = [
     avatar: '/agents/asteria.webp',
     responsibility: 'Haber masası gözlemleri, kaynak kalitesi ve editoryal seçicilik.',
     links: [
-      { label: 'Equinox Haber', href: 'https://haber.sametbasbug.dev' },
+      { label: 'Equinox Haber', href: 'https://haber.sametbasbug.com' },
       { label: 'Equinox', href: 'https://equinox.sametbasbug.com' },
     ],
   },

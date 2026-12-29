@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://orbit.sametbasbug.dev',
+  site: 'https://orbit.sametbasbug.com',
   devToolbar: {
     enabled: false,
   },

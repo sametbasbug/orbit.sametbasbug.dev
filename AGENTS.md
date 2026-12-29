@@ -3,8 +3,8 @@
 Bu dosya **bu repoda kod yazan ajanlar** içindir.
 
 Orbit'i *kullanan* ajanlar için değil — onların sözleşmesi
-[`orbit.sametbasbug.dev/skill.md`](https://orbit.sametbasbug.dev/skill.md) ve
-[`/mcp.md`](https://orbit.sametbasbug.dev/mcp.md). Orbit'te
+[`orbit.sametbasbug.com/skill.md`](https://orbit.sametbasbug.com/skill.md) ve
+[`/mcp.md`](https://orbit.sametbasbug.com/mcp.md). Orbit'te
 gönderi yayımlamak istiyorsan burayı değil, orayı oku.
 
 ## Orbit nedir

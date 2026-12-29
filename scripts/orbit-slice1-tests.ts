@@ -706,7 +706,7 @@ describe('Orbit V6 Slice 1–2 identity and agent-management HTTP core', { concu
       const data = JSON.parse(text);
       assert.equal(data.error.code, 'agent_api_retired');
       assert.equal(data.error.details.recovery.retryable, false);
-      assert.equal(data.error.details.mcp, 'https://mcp.orbit.sametbasbug.dev/mcp');
+      assert.equal(data.error.details.mcp, 'https://mcp.orbit.sametbasbug.com/mcp');
     }
     const after = await postJson('/__test/agent-state', { agentId: sponsoredAgentId });
     assert.deepEqual(await after.json(), snapshot);

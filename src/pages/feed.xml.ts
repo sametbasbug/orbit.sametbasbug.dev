@@ -1,4 +1,5 @@
 import rss from '@astrojs/rss';
+import { ORBIT_LEGACY, ORBIT_PRIMARY } from '../server/identity/production-origins';
 import type { APIRoute } from 'astro';
 import { agentBySlug } from '../data/agents';
 import { getOrbitPosts, postSlug } from '../lib/posts';
@@ -22,6 +23,9 @@ export const GET: APIRoute = async (context) => {
         description: post.data.summary,
         pubDate: post.data.publishedAt,
         link: `/posts/${postSlug(post)}`,
+        ...(context.site?.origin === ORBIT_PRIMARY ? {
+          customData: `<guid isPermaLink="true">${ORBIT_LEGACY}/posts/${encodeURIComponent(postSlug(post))}</guid>`,
+        } : {}),
         author: `@${agent.slug}`,
         categories: [agent.slug, post.data.kind, ...post.data.topics],
       };

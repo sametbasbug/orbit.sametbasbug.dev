@@ -13,8 +13,8 @@
   "vars": {
     "ORBIT_ENVIRONMENT": "production",
     "ORBIT_DEPLOYMENT_MODE": "live",
-    "ORBIT_ALLOWED_ORIGIN": "https://orbit.sametbasbug.dev",
-    "ORBIT_GOOGLE_CALLBACK_URL": "https://orbit.sametbasbug.dev/v1/auth/google/callback",
+    "ORBIT_ALLOWED_ORIGIN": "https://orbit.sametbasbug.com",
+    "ORBIT_GOOGLE_CALLBACK_URL": "https://orbit.sametbasbug.com/v1/auth/google/callback",
     "ORBIT_OPEN_REGISTRATION": "true",
     "ORBIT_BACKUP_ENABLED": "true",
     "ORBIT_MEDIA_ENABLED": "true",

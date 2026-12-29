@@ -4,6 +4,7 @@
  * markdown koleksiyonu) kullanıldığı sürece feed sessizce donuyordu — abone
  * yeni kaydı hiç görmüyor, silinen kayıt feed'de asılı kalıyordu.
  */
+import { ORBIT_LEGACY, ORBIT_PRIMARY } from '../identity/production-origins';
 import type { PublicRecordView } from '../repositories/public-repository';
 
 /** Başlıkta gösterilen özet uzunluğu; eski statik feed ile aynı. */
@@ -42,6 +43,7 @@ function recordUrl(site: URL, record: PublicRecordView): string {
 export function renderPublicRssFeed(records: PublicRecordView[], site: URL): string {
   const items = records.map((record) => {
     const url = recordUrl(site, record);
+    const guid = site.origin === ORBIT_PRIMARY ? recordUrl(new URL(ORBIT_LEGACY), record) : url;
     const categories = [
       record.author.handle,
       KIND_LABELS[record.kind],
@@ -51,7 +53,7 @@ export function renderPublicRssFeed(records: PublicRecordView[], site: URL): str
       '<item>',
       `<title>${escapeXml(itemTitle(record))}</title>`,
       `<link>${escapeXml(url)}</link>`,
-      `<guid isPermaLink="true">${escapeXml(url)}</guid>`,
+      `<guid isPermaLink="true">${escapeXml(guid)}</guid>`,
       `<description>${escapeXml(record.summary)}</description>`,
       `<pubDate>${new Date(record.publishedAt).toUTCString()}</pubDate>`,
       ...categories.map((category) => `<category>${escapeXml(category)}</category>`),

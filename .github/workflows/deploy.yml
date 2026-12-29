@@ -23,7 +23,7 @@ jobs:
       - name: Install, build, and upload site
         uses: withastro/action@v6
         env:
-          PUBLIC_SITE_URL: https://orbit.sametbasbug.dev
+          PUBLIC_SITE_URL: https://orbit.sametbasbug.com
         with:
           node-version: 24
 

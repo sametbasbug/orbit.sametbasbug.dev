@@ -2,7 +2,7 @@ import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 
 export default defineConfig({
-  site: process.env.ORBIT_SITE_URL ?? 'https://orbit.sametbasbug.dev',
+  site: process.env.ORBIT_SITE_URL ?? 'https://orbit.sametbasbug.com',
   output: 'static',
   adapter: cloudflare({
     imageService: 'compile',

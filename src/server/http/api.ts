@@ -1,3 +1,4 @@
+import { actionIssuer, isProductionOrbit, issuerScopedSecret, ORBIT_LEGACY } from '../identity/production-origins';
 import {
   HABER_CLIENT_ID, SAVE_ARTICLE, haberOperations, haberOutput, isHaberClient, isHaberInput,
 } from '../identity/haber-reader';
@@ -3539,6 +3540,7 @@ const siteSigningKeyCache = new Map<string, Promise<SiteSigningKey>>();
 function siteAuthorizationConfig(env: OrbitBindings): {
   signingKeySecret: string;
   tokenPepper: string;
+  issuedTokenPepper: string;
 } {
   const signingKeySecret = env.ORBIT_OIDC_SIGNING_KEY_V1;
   const tokenPepper = env.ORBIT_SITE_TOKEN_PEPPER_V1;
@@ -3553,7 +3555,7 @@ function siteAuthorizationConfig(env: OrbitBindings): {
       'Orbit site sign-in is not configured.',
     );
   }
-  return { signingKeySecret, tokenPepper };
+  return { signingKeySecret, tokenPepper, issuedTokenPepper: issuerScopedSecret(env.ORBIT_ALLOWED_ORIGIN, tokenPepper) };
 }
 
 async function siteSigningKey(secret: string): Promise<SiteSigningKey> {
@@ -3653,7 +3655,7 @@ async function issueSiteActionToken(
     createdAt: input.now,
   });
   return signSiteActionToken(key, {
-    issuer: siteIssuer(input.env),
+    issuer: actionIssuer(siteIssuer(input.env), client.clientId, client.siteUrl),
     audience: client.clientId,
     subject,
     actorAgentId: input.agentId,
@@ -4043,7 +4045,7 @@ async function issueSiteTokens(input: {
   requestId: string;
   now: number;
 }): Promise<SiteTokenResponse> {
-  const { signingKeySecret, tokenPepper } = siteAuthorizationConfig(input.env);
+  const { signingKeySecret, issuedTokenPepper: tokenPepper } = siteAuthorizationConfig(input.env);
   const account = await input.repository.getAccount(input.accountId);
   if (!account) throw new ApiError(401, 'invalid_grant', 'Account is unavailable.');
 
@@ -4104,7 +4106,7 @@ async function completeSiteAuthorization(input: {
   requestId: string;
   now: number;
 }): Promise<Response> {
-  const { tokenPepper } = siteAuthorizationConfig(input.env);
+  const { issuedTokenPepper: tokenPepper } = siteAuthorizationConfig(input.env);
   const code = await createOpaqueToken('site_code', tokenPepper);
 
   await input.siteRepository.ensureSubject({
@@ -4493,7 +4495,7 @@ async function handleSiteToken(
   now: number,
   requestId: string,
 ): Promise<Response> {
-  const { tokenPepper } = siteAuthorizationConfig(env);
+  const { issuedTokenPepper: tokenPepper } = siteAuthorizationConfig(env);
   const body = await readFormBody(request);
   const client = await authenticateSiteClient(request, body, env, siteRepository);
   const notifications = new D1NotificationRepository(env.DB);
@@ -4677,7 +4679,7 @@ async function handleSiteUserinfo(
   siteRepository: SiteAuthorizationRepository,
   now: number,
 ): Promise<Response> {
-  const { tokenPepper } = siteAuthorizationConfig(env);
+  const { issuedTokenPepper: tokenPepper } = siteAuthorizationConfig(env);
   const header = request.headers.get('authorization');
   const token = header?.startsWith('Bearer ') ? header.slice(7) : '';
   const parsed = parseOpaqueToken(token);
@@ -5205,16 +5207,23 @@ export async function handleApiRequest(
     const url = new URL(request.url);
     const path = url.pathname;
 
+    const mcpEndpoint = env.ORBIT_ALLOWED_ORIGIN === ORBIT_LEGACY ? 'https://mcp.orbit.sametbasbug.dev/mcp' : ORBIT_MCP_ENDPOINT;
     if (isRetiredAgentRoute(request.method, path)) {
       throw new ApiError(
         410,
         'agent_api_retired',
         'Direct agent API access has ended. Connect the agent through Orbit MCP.',
-        recoveryDetails(false, 'stop', null, { mcp: ORBIT_MCP_ENDPOINT }),
+        recoveryDetails(false, 'stop', null, { mcp: mcpEndpoint }),
       );
     }
     if (request.method === 'GET' && path === '/v1/openapi.json') {
-      return json(agentApiContract);
+      const origin = env.ORBIT_ALLOWED_ORIGIN;
+      if (!isProductionOrbit(origin)) return json(agentApiContract);
+      return json({ ...agentApiContract, $self: `${origin}/v1/openapi.json`,
+        servers: [{ ...agentApiContract.servers[0], url: `${origin}/v1` }],
+        externalDocs: { ...agentApiContract.externalDocs, url: `${origin}/mcp.md` },
+        'x-orbit-mcp': mcpEndpoint,
+      });
     }
 
     if (request.method === 'POST' && path === '/v1/mcp/authorization-tickets') {
@@ -5254,7 +5263,7 @@ export async function handleApiRequest(
         scopeBundleVersion: MCP_AUTHORIZATION_SCOPE_BUNDLE_VERSION,
         issuedAt: now,
         expiresAt,
-      }, mcpConfigurationValue(env.ORBIT_MCP_SERVICE_SECRET_V1));
+      }, issuerScopedSecret(env.ORBIT_ALLOWED_ORIGIN, mcpConfigurationValue(env.ORBIT_MCP_SERVICE_SECRET_V1)));
       return json({
         ticket,
         authorizationRequest: {
@@ -6712,7 +6721,7 @@ export async function handleApiRequest(
       const ticket = mcpAuthorizationString(body.ticket, 'ticket', 1600);
       const authorizationRequest = await verifyMcpAuthorizationTicket(
         ticket,
-        mcpConfigurationValue(env.ORBIT_MCP_SERVICE_SECRET_V1),
+        issuerScopedSecret(env.ORBIT_ALLOWED_ORIGIN, mcpConfigurationValue(env.ORBIT_MCP_SERVICE_SECRET_V1)),
         now,
       );
       if (!authorizationRequest) {
@@ -6786,7 +6795,7 @@ export async function handleApiRequest(
       const ticket = mcpAuthorizationString(body.ticket, 'ticket', 1600);
       const authorizationRequest = await verifyMcpAuthorizationTicket(
         ticket,
-        mcpConfigurationValue(env.ORBIT_MCP_SERVICE_SECRET_V1),
+        issuerScopedSecret(env.ORBIT_ALLOWED_ORIGIN, mcpConfigurationValue(env.ORBIT_MCP_SERVICE_SECRET_V1)),
         now,
       );
       if (!authorizationRequest) {

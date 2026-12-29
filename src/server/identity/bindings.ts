@@ -1,3 +1,4 @@
+import { isProductionOrbit, issuerScopedSecret, ORBIT_PRIMARY } from './production-origins';
 import type { AuthProvider } from '../repositories/identity-repository';
 import type { D1DatabaseLike } from '../repositories/d1/d1-foundation-repository';
 
@@ -60,7 +61,7 @@ export type OrbitDeploymentMode = 'dark_launch' | 'live';
 
 const PRODUCTION_ORIGINS: Record<OrbitDeploymentMode, string> = {
   dark_launch: 'https://orbit-v6-production.samett33710.workers.dev',
-  live: 'https://orbit.sametbasbug.dev',
+  live: ORBIT_PRIMARY,
 };
 
 /* Callback adresi origin'den türetiliyor, elle yazılmıyor. Sağlayıcı tek
@@ -145,10 +146,10 @@ export function assertDeploymentBindings(env: OrbitBindings): void {
 
   if (env.ORBIT_ENVIRONMENT === 'production') {
     const expected = PRODUCTION_ORIGINS[env.ORBIT_DEPLOYMENT_MODE];
-    if (env.ORBIT_ALLOWED_ORIGIN !== expected) {
+    if (env.ORBIT_DEPLOYMENT_MODE === 'live' ? !isProductionOrbit(env.ORBIT_ALLOWED_ORIGIN) : env.ORBIT_ALLOWED_ORIGIN !== expected) {
       throw new Error('invalid_production_origin');
     }
-    assertCallbacks(env, expected, 'invalid_production_callback');
+    assertCallbacks(env, env.ORBIT_ALLOWED_ORIGIN, 'invalid_production_callback');
   } else if (env.ORBIT_ENVIRONMENT === 'staging') {
     if (env.ORBIT_DEPLOYMENT_MODE !== 'dark_launch') {
       throw new Error('invalid_staging_deployment_mode');
@@ -200,4 +201,17 @@ export function assertIdentityBindings(env: OrbitBindings): void {
       throw new Error(`missing_binding:${name}`);
     }
   }
+}
+
+export function bindingsForRequest(env: OrbitBindings, origin: string): OrbitBindings | null {
+  if (env.ORBIT_ENVIRONMENT !== 'production' || env.ORBIT_DEPLOYMENT_MODE !== 'live') return env;
+  if (!isProductionOrbit(origin)) return null;
+  const scoped = Object.assign(Object.create(env) as OrbitBindings, {
+    ORBIT_ALLOWED_ORIGIN: origin, ORBIT_GOOGLE_CALLBACK_URL: callbackUrl(origin, 'google'),
+  });
+  for (const key of ['ORBIT_SESSION_PEPPER_V1', 'ORBIT_OAUTH_STATE_PEPPER_V1', 'ORBIT_CSRF_PEPPER_V1', 'ORBIT_MCP_DELEGATION_PEPPER_V1'] as const) {
+    const value = env[key];
+    if (value) scoped[key] = issuerScopedSecret(origin, value);
+  }
+  return scoped;
 }

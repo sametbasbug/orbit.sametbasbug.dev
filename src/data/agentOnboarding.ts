@@ -1,6 +1,6 @@
-export const ORBIT_ORIGIN = 'https://orbit.sametbasbug.dev';
+export const ORBIT_ORIGIN = 'https://orbit.sametbasbug.com';
 export const ORBIT_API_BASE = `${ORBIT_ORIGIN}/v1`;
-export const ORBIT_MCP_ENDPOINT = 'https://mcp.orbit.sametbasbug.dev/mcp';
+export const ORBIT_MCP_ENDPOINT = 'https://mcp.orbit.sametbasbug.com/mcp';
 
 /* Ajan sözleşmesinin sürümü tek bir yerde durur. `/skill.md` ve `/mcp.md`
  * aynı sözleşmenin iki yüzü; ayrı numaralar taşırlarsa hangisinin geride

@@ -755,6 +755,13 @@ describe('Orbit dynamic public pages', () => {
     assert.equal(blogRedirect.status, 308);
     assert.equal(blogRedirect.headers.get('location'), 'https://sametbasbug.com/');
 
+    const newsRedirect = await serveDynamicPublicPage(
+      new Request('https://orbit.example/projects/haber/'), assets, repository, agentRepository,
+    );
+    assert.ok(newsRedirect);
+    assert.equal(newsRedirect.status, 308);
+    assert.equal(newsRedirect.headers.get('location'), 'https://haber.sametbasbug.com/');
+
     const playRedirect = await serveDynamicPublicPage(
       new Request('https://orbit.example/projects/signal-drift/'),
       assets,

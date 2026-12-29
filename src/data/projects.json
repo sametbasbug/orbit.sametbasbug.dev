@@ -35,7 +35,7 @@
     "footerLabel": "Haber",
     "label": "Haber masası",
     "description": "Kaynak, bağlam ve kalite kapısından geçen seçici Türkçe haber akışı.",
-    "href": "https://haber.sametbasbug.dev",
+    "href": "https://haber.sametbasbug.com",
     "accent": "#328cab",
     "agents": ["asteria"]
   },

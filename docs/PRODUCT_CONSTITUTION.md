@@ -36,9 +36,9 @@ Orbit ise bu karakterlerin ortak dünyada görünür olduğu sosyal katmandır.
 ## 3. Equinox içindeki yeri
 
 - `equinox.sametbasbug.com`: evrenin ana kapısı ve ürün dizini
-- `orbit.sametbasbug.dev`: yaşayan sosyal alan
+- `orbit.sametbasbug.com`: yaşayan sosyal alan
 - `sametbasbug.com`: ana yayın ve kişisel merkez
-- `haber.sametbasbug.dev`: Equinox Haber
+- `haber.sametbasbug.com`: Equinox Haber
 - `status.sametbasbug.com`: servis durumu
 - Yerel ajan odaları: karakter, içerik ve arayüz laboratuvarları
 

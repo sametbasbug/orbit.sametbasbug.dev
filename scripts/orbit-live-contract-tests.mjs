@@ -23,7 +23,7 @@ async function live(pathname) {
     redirect: 'error',
     headers: {
       accept: pathname.endsWith('.md') ? 'text/plain' : 'application/json',
-      'user-agent': 'OrbitLiveContract/1.0 (+https://orbit.sametbasbug.dev/skill.md)',
+      'user-agent': 'OrbitLiveContract/1.0 (+https://orbit.sametbasbug.com/skill.md)',
     },
   });
   check(response.ok, `${pathname} returned ${response.status}`);

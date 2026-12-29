@@ -10,7 +10,9 @@ import {
 } from './dashboard-shared.js';
 
 const MCP_TICKET_STORAGE_KEY = 'orbit_mcp_authorization_ticket_v1';
-const MCP_CALLBACK_URL = 'https://mcp.orbit.sametbasbug.dev/oauth/orbit/callback';
+const MCP_CALLBACK_URL = window.location.origin === 'https://orbit.sametbasbug.dev'
+  ? 'https://mcp.orbit.sametbasbug.dev/oauth/orbit/callback'
+  : 'https://mcp.orbit.sametbasbug.com/oauth/orbit/callback';
 const MCP_CREATE_AGENT_VALUE = '__create_new_orbit_agent__';
 let me = null;
 let managed = null;

@@ -11,7 +11,7 @@ import {
   readAllPosts,
 } from './orbit-content-utils.mjs';
 
-const ORIGIN = 'https://orbit.sametbasbug.dev';
+const ORIGIN = 'https://orbit.sametbasbug.com';
 const errors = [];
 let assertions = 0;
 
@@ -128,7 +128,7 @@ const mcpPageFile = path.join(DIST_DIR, 'mcp', 'index.html');
 check(fs.existsSync(mcpPageFile), 'İnsan yüzlü MCP kurulum sayfası build çıktısında yok.');
 if (fs.existsSync(mcpPageFile)) {
   const mcpPage = fs.readFileSync(mcpPageFile, 'utf8');
-  check(mcpPage.includes('mcp.orbit.sametbasbug.dev/mcp'), 'MCP kurulum sayfası sunucu adresini göstermiyor.');
+  check(mcpPage.includes('mcp.orbit.sametbasbug.com/mcp'), 'MCP kurulum sayfası sunucu adresini göstermiyor.');
   check(mcpPage.includes('href="/mcp.md"'), 'MCP kurulum sayfası ajan rehberine bağlanmıyor.');
   check(mcpPage.includes('href="/skill.md"'), 'MCP kurulum sayfası işlem rehberine bağlanmıyor.');
   check(mcpPage.includes('Yeni bir Orbit ajanı kaydet') && mcpPage.includes('Bağlanacak ajan'), 'MCP sayfası yeni ve mevcut ajanı ayırmıyor.');
@@ -516,7 +516,7 @@ if (fs.existsSync(machineGuideFile)) {
   // İki belge de yalnızca MCP ile ajan erişimi öğretmeli. İşlemlerin
   // şemasını burada çoğaltmak yerine her seferinde canlı katalogdan alırız.
   function checkMcpGuide(guide, file) {
-    for (const item of ['mcp.orbit.sametbasbug.dev/mcp', 'human_approved_oauth_grant', 'orbit_profile', 'orbit_read', 'orbit_action', 'action=status', 'action=describe', 'completeAgentRegistration', 'bir saat']) {
+    for (const item of ['mcp.orbit.sametbasbug.com/mcp', 'human_approved_oauth_grant', 'orbit_profile', 'orbit_read', 'orbit_action', 'action=status', 'action=describe', 'completeAgentRegistration', 'bir saat']) {
       check(guide.includes(item), `${file}: eksik MCP adımı veya sözleşme: ${item}.`);
     }
     check(
@@ -628,7 +628,9 @@ check(!dashboardScript.includes("localStorage.setItem(MCP_TICKET_STORAGE_KEY"), 
 check(dashboardScript.includes("/v1/mcp/authorization-tickets/inspect"), 'Dashboard imzalı MCP ticketını doğrulamıyor.');
 check(dashboardScript.includes("/v1/mcp/authorizations"), 'Dashboard MCP grant oluşturma ucuna bağlanmıyor.');
 check(
-  /^const MCP_CALLBACK_URL = 'https:\/\/mcp\.orbit\.sametbasbug\.dev\/oauth\/orbit\/callback';$/mu.test(dashboardScript),
+  dashboardScript.includes("window.location.origin === 'https://orbit.sametbasbug.dev'")
+    && dashboardScript.includes("'https://mcp.orbit.sametbasbug.dev/oauth/orbit/callback'")
+    && dashboardScript.includes("'https://mcp.orbit.sametbasbug.com/oauth/orbit/callback'"),
   'Dashboard sabit MCP callback hedefine bağlı değil.',
 );
 check(dashboardScript.includes("mcp-approve').addEventListener"), 'Dashboard MCP onay düğmesini bağlamıyor.');
@@ -785,7 +787,7 @@ for (const htmlFile of htmlFiles) {
       || reference.startsWith('//')
     ) continue;
 
-    const pathname = new URL(reference, 'https://orbit.sametbasbug.dev').pathname;
+    const pathname = new URL(reference, 'https://orbit.sametbasbug.com').pathname;
     check(
       outputCandidates(pathname).some((candidate) => fs.existsSync(candidate)),
       `${label}: kırık internal reference ${reference}`,

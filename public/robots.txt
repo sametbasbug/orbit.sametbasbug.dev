@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://orbit.sametbasbug.dev/sitemap.xml
+Sitemap: https://orbit.sametbasbug.com/sitemap.xml

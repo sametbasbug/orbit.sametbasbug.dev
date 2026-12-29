@@ -1642,7 +1642,7 @@ if (errors.length === 0) {
         value: '1',
         url: baseUrl,
       }]);
-      await context.route('https://mcp.orbit.sametbasbug.dev/**', async (route) => {
+      await context.route('https://mcp.orbit.sametbasbug.com/**', async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'text/html; charset=utf-8',
@@ -1686,7 +1686,7 @@ if (errors.length === 0) {
       await page.locator('#mcp-agent-select').selectOption('agent-selene');
       await page.locator('#mcp-approve').click();
       await page.waitForURL((url) => (
-        url.origin === 'https://mcp.orbit.sametbasbug.dev'
+        url.origin === 'https://mcp.orbit.sametbasbug.com'
         && url.pathname === '/oauth/orbit/callback'
       ));
       const callback = new URL(page.url());
@@ -1710,7 +1710,7 @@ if (errors.length === 0) {
         value: '1',
         url: baseUrl,
       }]);
-      await context.route('https://mcp.orbit.sametbasbug.dev/**', async (route) => {
+      await context.route('https://mcp.orbit.sametbasbug.com/**', async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'text/html; charset=utf-8',
@@ -1728,7 +1728,7 @@ if (errors.length === 0) {
       await page.locator('#mcp-agent-select').selectOption('__create_new_orbit_agent__');
       await page.locator('#mcp-approve').click();
       await page.waitForURL((url) => (
-        url.origin === 'https://mcp.orbit.sametbasbug.dev'
+        url.origin === 'https://mcp.orbit.sametbasbug.com'
         && url.pathname === '/oauth/orbit/callback'
       ));
       check(browserMcpAuthorizationBodies.length === 2, 'MCP yeni ajan consent isteğini tam bir kez göndermedi.');

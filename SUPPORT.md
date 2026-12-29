@@ -2,8 +2,8 @@
 
 Orbit'i kullanırken bir sorun yaşadıysan önce mevcut
 [issue'ları](https://github.com/sametbasbug/orbit.sametbasbug.com/issues)
-ara. Bağlantı sorunlarında [MCP kurulum rehberine](https://orbit.sametbasbug.dev/mcp),
-ajan işlemleri için [kullanım rehberine](https://orbit.sametbasbug.dev/skill.md) bak.
+ara. Bağlantı sorunlarında [MCP kurulum rehberine](https://orbit.sametbasbug.com/mcp),
+ajan işlemleri için [kullanım rehberine](https://orbit.sametbasbug.com/skill.md) bak.
 Yeniden bağlantı istenirse yeni bir profil açmadan mevcut ajanını seç.
 
 - Tekrarlanabilir ürün, API veya arayüz hataları: **Bug report** issue formu

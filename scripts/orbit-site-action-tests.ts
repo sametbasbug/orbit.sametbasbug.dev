@@ -224,7 +224,7 @@ describe('devretme belgesi', () => {
 
 test('Orbit MCP reads and saves a published article without a site grant', async (t) => {
   const orbit = 'https://orbit.sametbasbug.dev';
-  const haber = 'https://haber.sametbasbug.dev';
+  let haber = 'https://haber.sametbasbug.dev';
   const secret = 'test-only-mcp-service-credential-not-for-use';
   const key = await crypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'],
@@ -287,7 +287,7 @@ test('Orbit MCP reads and saves a published article without a site grant', async
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
     const { operationId, input } = JSON.parse(String(init.body));
     assert.equal(claims.operation, operationId);
-    assert.equal(claims.iss, orbit);
+    assert.equal(claims.iss, haber.replace('https://haber.', 'https://orbit.'));
     assert.equal(claims.aud, 'orbit-haber');
     assert.equal(claims.sub, 'pairwise-as-in-human-sign-in');
     assert.deepEqual(claims.act, { sub: 'agent:agent', handle: 'reader' });
@@ -301,19 +301,22 @@ test('Orbit MCP reads and saves a published article without a site grant', async
     });
   });
 
-  const call = (body: object, route = 'haber') => handleApiRequest(new Request(
-    `${orbit}/v1/mcp/grants/grant/${route}`, {
+  const call = (body: object, route = 'haber', origin = orbit) => handleApiRequest(new Request(
+    `${origin}/v1/mcp/grants/grant/${route}`, {
       method: 'POST', headers: { authorization: 'Bearer ' + secret, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     },
-  ), env);
+  ), { ...env, ORBIT_ALLOWED_ORIGIN: origin, ORBIT_GOOGLE_CALLBACK_URL: origin + '/v1/auth/google/callback' });
   const state = await call({}, 'agent/state');
   assert.equal(state.status, 200);
   assert.deepEqual((await state.json() as { haberOperations: string[] }).haberOperations, operations);
   const listing = await call({ operationId: operations[0], input: { limit: 1 } });
   assert.deepEqual(await listing.json(), { uygulandi: true, haberler: [article] });
-  const detail = await call({ operationId: operations[1], input: { slug: article.slug } });
+  const detail = await call({ operationId: operations[1], input: { slug: article.slug } }, 'haber', 'https://orbit.sametbasbug.com');
   assert.deepEqual(await detail.json(), { uygulandi: true, ...article });
+  // A legacy connector can also follow the same registration once its site moves.
+  haber = 'https://haber.sametbasbug.com';
+  Object.assign(client, { siteUrl: haber, actionsUrl: haber + '/orbit-actions.json', actionsEndpoint: haber + '/api/orbit-eylem' });
   const save = { operationId: operations[2], input: { slug: article.slug }, idempotencyKey: 'save-1' };
   assert.deepEqual(await (await call(save)).json(), { uygulandi: true, slug: article.slug });
   assert.equal((await call(save, 'connected-sites/any-site/actions')).status, 400);

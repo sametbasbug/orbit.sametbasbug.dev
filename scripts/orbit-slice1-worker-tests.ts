@@ -9,10 +9,12 @@ import worker, {
 } from '../src/worker';
 import {
   assertDeploymentBindings,
+  bindingsForRequest,
   assertIdentityBindings,
   type OrbitBindings,
   type OrbitDeploymentMode,
 } from '../src/server/identity/bindings';
+import { ORBIT_PRIMARY, ORBIT_LEGACY, actionIssuer, issuerScopedSecret } from '../src/server/identity/production-origins';
 import { machineAgentSkill } from '../src/data/agentOnboarding';
 
 const DARK_LAUNCH_ORIGIN = 'https://orbit-v6-production.samett33710.workers.dev';
@@ -439,5 +441,63 @@ describe('Orbit V6 deployment-mode contract', () => {
       },
     );
     assert.deepEqual(calls, ['email_drain']);
+  });
+});
+
+
+describe('two exact public production origins', () => {
+  const configured = productionBindings('live', {
+    ORBIT_ALLOWED_ORIGIN: ORBIT_PRIMARY, ORBIT_GOOGLE_CALLBACK_URL: ORBIT_PRIMARY + '/v1/auth/google/callback',
+    ORBIT_OIDC_SIGNING_KEY_V1: 'unused-in-discovery', ORBIT_SITE_TOKEN_PEPPER_V1: 'test-only',
+  });
+  for (const origin of [ORBIT_LEGACY, ORBIT_PRIMARY]) {
+    test(`serves the existing Google and OIDC clients directly at ${origin}`, async () => {
+      const other = origin === ORBIT_PRIMARY ? ORBIT_LEGACY : ORBIT_PRIMARY;
+      const headers = { 'x-forwarded-host': new URL(other).host, origin };
+      const get = (path: string) => worker.fetch(new Request(origin + path, { headers }), configured);
+      const discovery = await get('/.well-known/openid-configuration');
+      assert.equal(discovery.status, 200);
+      const metadata = await discovery.json() as Record<string, string>;
+      for (const field of ['issuer', 'jwks_uri', 'authorization_endpoint', 'token_endpoint', 'userinfo_endpoint']) {
+        assert.equal(new URL(metadata[field]).origin, origin, field);
+      }
+      for (const path of ['/skill.md','/mcp.md']) {
+        const guide = await (await get(path)).text();
+        assert.ok(guide.includes(`${origin}/`));
+        assert.ok(!guide.includes(new URL(other).host));
+      }
+      const api = await (await get('/v1/openapi.json')).json() as {servers: {url:string}[]};
+      assert.equal(api.servers[0].url, origin + '/v1');
+      const start = (browserOrigin: string) => worker.fetch(new Request(origin + '/v1/auth/google/start', {
+        method:'POST', headers:{...headers, origin:browserOrigin, 'content-type':'application/json'},
+        body:JSON.stringify({acceptedTerms:true, termsVersion:LEGAL_LAST_UPDATED}),
+      }), configured);
+      const google = await start(origin);
+      assert.equal(google.status, 201);
+      const url = new URL((await google.json() as {authorizationUrl:string}).authorizationUrl);
+      assert.equal(url.searchParams.get('redirect_uri'),origin + '/v1/auth/google/callback');
+      assert.equal((await start(other)).status,403);
+    });
+  }
+  test('preserves the legacy credential namespace and separates browser, ticket and bearer state', async () => {
+    const oldLane = bindingsForRequest(configured, ORBIT_LEGACY)!;
+    const newLane = bindingsForRequest(configured, ORBIT_PRIMARY)!;
+    for (const key of ['ORBIT_SESSION_PEPPER_V1', 'ORBIT_OAUTH_STATE_PEPPER_V1', 'ORBIT_CSRF_PEPPER_V1'] as const) {
+      assert.equal(oldLane[key], configured[key]);
+      assert.notEqual(newLane[key], oldLane[key]);
+    }
+    assert.equal(issuerScopedSecret(ORBIT_LEGACY, 'test'), 'test');
+    assert.notEqual(issuerScopedSecret(ORBIT_PRIMARY, 'test'), 'test');
+    assert.equal(configured.ORBIT_ALLOWED_ORIGIN, ORBIT_PRIMARY);
+    assert.equal(newLane.DB, oldLane.DB);
+    const refused = await worker.fetch(new Request('https://preview.invalid/healthz', {headers:{'x-forwarded-host':new URL(ORBIT_PRIMARY).host}}), configured);
+    assert.equal(refused.status,421);
+  });
+  test('uses the registered Rota destination independently of the connecting MCP', () => {
+    for (const origin of [ORBIT_PRIMARY, ORBIT_LEGACY]) {
+      assert.equal(actionIssuer(origin, 'orbit-equinox-rota', 'https://anime.sametbasbug.dev'), ORBIT_LEGACY);
+      assert.equal(actionIssuer(origin, 'orbit-equinox-rota', 'https://anime.sametbasbug.com'), ORBIT_PRIMARY);
+      assert.equal(actionIssuer(origin, 'another-client', 'https://anime.sametbasbug.com'), origin);
+    }
   });
 });

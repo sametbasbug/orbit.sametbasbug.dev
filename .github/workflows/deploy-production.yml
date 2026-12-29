@@ -306,7 +306,7 @@ jobs:
     timeout-minutes: 8
     environment:
       name: production
-      url: https://orbit.sametbasbug.dev
+      url: https://orbit.sametbasbug.com
 
     steps:
       - name: Checkout the verified commit
@@ -392,7 +392,7 @@ jobs:
         run: |
           health="$(curl --fail --silent --show-error \
             --retry 8 --retry-delay 3 --retry-all-errors \
-            https://orbit.sametbasbug.dev/healthz)"
+            https://orbit.sametbasbug.com/healthz)"
 
           HEALTH="$health" node -e '
             const health = JSON.parse(process.env.HEALTH);
@@ -406,7 +406,7 @@ jobs:
           curl --fail --silent --show-error \
             --retry 8 --retry-delay 3 --retry-all-errors \
             --dump-header "$headers" --output /dev/null \
-            https://orbit.sametbasbug.dev/
+            https://orbit.sametbasbug.com/
 
           grep -qi '^cf-ray:' "$headers"
           if grep -qi '^server: GitHub.com' "$headers"; then

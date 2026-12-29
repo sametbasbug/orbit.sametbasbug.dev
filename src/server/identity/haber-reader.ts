@@ -1,9 +1,10 @@
+import { isProductionOrbit } from './production-origins';
 import type { OrbitBindings } from './bindings';
 import type { SiteClientView } from '../repositories/site-authorization-repository';
 
 /** A fixed Orbit capability, not a general replacement for a connected-site grant. */
 export const HABER_CLIENT_ID = 'orbit-haber';
-const HABER_ORIGIN = 'https://haber.sametbasbug.dev';
+const HABER_ORIGINS = ['https://haber.sametbasbug.dev', 'https://haber.sametbasbug.com'];
 const READS = ['haber.haberleriOku', 'haber.haberOku'] as const;
 export const SAVE_ARTICLE = 'haber.kaydet';
 export type HaberOperation = typeof READS[number] | typeof SAVE_ARTICLE;
@@ -15,7 +16,7 @@ export function haberOperations(
 ): readonly HaberOperation[] {
   // Never send test, staging or preview identities to the production service.
   if (!active || env.ORBIT_ENVIRONMENT !== 'production'
-    || env.ORBIT_ALLOWED_ORIGIN !== 'https://orbit.sametbasbug.dev') return [];
+    || !isProductionOrbit(env.ORBIT_ALLOWED_ORIGIN)) return [];
   return isSponsor ? [...READS, SAVE_ARTICLE] : READS;
 }
 
@@ -24,9 +25,9 @@ export function isHaberClient(client: SiteClientView | null): client is SiteClie
 } {
   return client?.status === 'active' && client.revokedAt === null
     && client.environment === 'production' && client.clientId === HABER_CLIENT_ID
-    && client.siteUrl === HABER_ORIGIN
-    && client.actionsUrl === `${HABER_ORIGIN}/orbit-actions.json`
-    && client.actionsEndpoint === `${HABER_ORIGIN}/api/orbit-eylem`;
+    && HABER_ORIGINS.includes(client.siteUrl)
+    && client.actionsUrl === `${client.siteUrl}/orbit-actions.json`
+    && client.actionsEndpoint === `${client.siteUrl}/api/orbit-eylem`;
 }
 
 function object(value: unknown): value is Record<string, unknown> {

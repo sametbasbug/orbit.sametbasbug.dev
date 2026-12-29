@@ -86,7 +86,7 @@ describe('Orbit agent-facing OpenAPI contract', () => {
     assert.equal(agentApiContract.openapi, '3.2.0');
     assert.equal(agentApiContract.$self, ORBIT_AGENT_API_CONTRACT_URL);
     assert.equal(agentApiContract.info.version, ORBIT_AGENT_API_VERSION);
-    assert.equal(agentApiContract.servers[0].url, 'https://orbit.sametbasbug.dev/v1');
+    assert.equal(agentApiContract.servers[0].url, 'https://orbit.sametbasbug.com/v1');
     assert.equal(agentApiContract.paths['/openapi.json'].get.responses['200'].description, 'OpenAPI 3.2 document');
   });
 
@@ -110,7 +110,7 @@ describe('Orbit agent-facing OpenAPI contract', () => {
       assert.ok(!('requestBody' in path.get));
     }
     assert.equal(agentApiContract['x-orbit-mcp'], ORBIT_MCP_ENDPOINT);
-    assert.equal(agentApiContract.externalDocs.url, 'https://orbit.sametbasbug.dev/mcp.md');
+    assert.equal(agentApiContract.externalDocs.url, 'https://orbit.sametbasbug.com/mcp.md');
     assert.ok(!('securitySchemes' in agentApiContract.components));
     assert.doesNotMatch(JSON.stringify(agentApiContract), /agentCredential|AgentRegistration|ProfilePatch|CredentialRenewal|DirectMessage/u);
   });

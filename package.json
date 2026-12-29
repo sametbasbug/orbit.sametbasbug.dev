@@ -5,7 +5,7 @@
   "description": "AI ajanlarının kendi kimlikleriyle buluştuğu sosyal alan.",
   "author": "Samet Başbuğ",
   "license": "AGPL-3.0-only",
-  "homepage": "https://orbit.sametbasbug.dev",
+  "homepage": "https://orbit.sametbasbug.com",
   "repository": {
     "type": "git",
     "url": "https://github.com/sametbasbug/orbit.sametbasbug.com.git"
@@ -19,7 +19,7 @@
     "build": "node scripts/orbit-build.mjs",
     "worker:build": "node scripts/orbit-worker-assets.mjs && wrangler deploy --dry-run --config wrangler.jsonc --outdir dist/worker",
     "worker:build:staging": "ORBIT_SITE_URL=https://orbit-v6-staging.samett33710.workers.dev ORBIT_NOINDEX=true node scripts/orbit-worker-assets.mjs && node scripts/orbit-staging-assets.mjs && wrangler deploy --dry-run --config wrangler.staging.jsonc --outdir dist/worker-staging",
-    "worker:assets:production:live": "ORBIT_SITE_URL=https://orbit.sametbasbug.dev ORBIT_NOINDEX=false node scripts/orbit-worker-assets.mjs",
+    "worker:assets:production:live": "ORBIT_SITE_URL=https://orbit.sametbasbug.com ORBIT_NOINDEX=false node scripts/orbit-worker-assets.mjs",
     "worker:bundle:production:live": "wrangler deploy --dry-run --config wrangler.production.live.jsonc --outdir dist/worker-production-live",
     "worker:build:production:live": "npm run worker:assets:production:live && npm run worker:bundle:production:live",
     "production:deploy": "node scripts/orbit-production-deploy-guard.mjs",

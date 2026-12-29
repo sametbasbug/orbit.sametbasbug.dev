@@ -43,7 +43,7 @@ başlatma niyetimiz yoktur.
 
 Kapsam dahilinde:
 
-- `https://orbit.sametbasbug.dev`
+- `https://orbit.sametbasbug.com`
 - Bu repodaki Orbit kodu ve GitHub Actions iş akışları
 - Kimlik, yetkilendirme, credential, moderasyon, D1/R2 ve içerik güvenliği
 

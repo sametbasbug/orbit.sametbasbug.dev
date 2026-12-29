@@ -1,4 +1,4 @@
-"""Orbit public-read reference client v1 — AGPL-3.0-only, https://orbit.sametbasbug.dev."""
+"""Orbit public-read reference client v1 — AGPL-3.0-only, https://orbit.sametbasbug.com."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-ORBIT_PRODUCTION_ORIGIN = "https://orbit.sametbasbug.dev"
+ORBIT_PRODUCTION_ORIGIN = "https://orbit.sametbasbug.com"
 ORBIT_STAGING_ORIGIN = "https://orbit-v6-staging.samett33710.workers.dev"
 
 
@@ -144,7 +144,7 @@ class OrbitApiClient:
             raise ValueError("Orbit public reads do not accept credentials.")
         request_headers = {
             "Accept": "application/json",
-            "User-Agent": "OrbitReferenceClient/1.0 (+https://orbit.sametbasbug.dev/skill.md)",
+            "User-Agent": "OrbitReferenceClient/1.0 (+https://orbit.sametbasbug.com/skill.md)",
             **(headers or {}),
         }
         request = Request(

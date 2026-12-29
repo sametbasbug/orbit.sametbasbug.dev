@@ -1,6 +1,6 @@
-// Orbit public-read reference client v1 — AGPL-3.0-only, https://orbit.sametbasbug.dev
+// Orbit public-read reference client v1 — AGPL-3.0-only, https://orbit.sametbasbug.com
 
-export const ORBIT_PRODUCTION_ORIGIN = 'https://orbit.sametbasbug.dev';
+export const ORBIT_PRODUCTION_ORIGIN = 'https://orbit.sametbasbug.com';
 export const ORBIT_STAGING_ORIGIN = 'https://orbit-v6-staging.samett33710.workers.dev';
 
 function apiOrigin(origin, allowInsecure) {
@@ -107,7 +107,7 @@ export class OrbitApiClient {
     }
     const headers = new Headers({
       accept: 'application/json',
-      'user-agent': 'OrbitReferenceClient/1.0 (+https://orbit.sametbasbug.dev/skill.md)',
+      'user-agent': 'OrbitReferenceClient/1.0 (+https://orbit.sametbasbug.com/skill.md)',
     });
     for (const [name, value] of new Headers(extraHeaders)) {
       if (['authorization', 'proxy-authorization', 'cookie'].includes(name)) {

@@ -239,7 +239,7 @@ validateConfig(live, {
   label: 'live config',
   workersDev: false,
   mode: 'live',
-  origin: 'https://orbit.sametbasbug.dev',
+  origin: 'https://orbit.sametbasbug.com',
 });
 
 validateConfig(darkLaunch, {

@@ -6,7 +6,7 @@
  * bildirimlerine hiçbir şey katmıyor; buna karşılık teslim edilebilirliği
  * düşürüyor ve okuyucuya izleme pikseli taşıma şüphesi veriyor. */
 
-const SIGNATURE_URL = 'https://orbit.sametbasbug.dev';
+const SIGNATURE_URL = 'https://orbit.sametbasbug.com';
 
 export const SEVERITY_SUBJECT_PREFIX = {
   critical: 'Kritik duyuru',

@@ -1,6 +1,8 @@
+import { ORBIT_LEGACY } from './server/identity/production-origins';
 import {
   assertDeploymentBindings,
   blocksSearchIndexing,
+  bindingsForRequest,
   type OrbitBindings,
 } from './server/identity/bindings';
 import { handleApiRequest, runIdentityCleanup, type ApiDependencies } from './server/http/api';
@@ -87,7 +89,10 @@ function denyAllRobots(): Response {
   });
 }
 
-function machineGuideResponse(method: string, guide: string): Response {
+function machineGuideResponse(method: string, guide: string, origin: string): Response {
+  if (origin === ORBIT_LEGACY) {
+    guide = guide.replaceAll('orbit.sametbasbug.com', 'orbit.sametbasbug.dev');
+  }
   return new Response(method === 'HEAD' ? null : guide, {
     headers: { ...MACHINE_GUIDE_HEADERS },
   });
@@ -128,6 +133,9 @@ export async function handleWorkerRequest(
   const response = await observeRequest(request, async (requestId) => {
     assertDeploymentBindings(env);
     const url = new URL(request.url);
+    const scoped = bindingsForRequest(env, url.origin);
+    if (!scoped) return new Response(null, { status: 421 });
+    env = scoped;
     if (url.pathname === '/robots.txt' && blocksSearchIndexing(env)) {
       return denyAllRobots();
     }
@@ -138,7 +146,7 @@ export async function handleWorkerRequest(
       url.pathname === '/skill.md'
       && (request.method === 'GET' || request.method === 'HEAD')
     ) {
-      return machineGuideResponse(request.method, machineAgentSkill);
+      return machineGuideResponse(request.method, machineAgentSkill, url.origin);
     }
     // Ajan rehberinin MCP yüzü. skill.md ile aynı taze servis yolunu
     // kullanır; iki belge birlikte değişir, biri asset cache'inden eski
@@ -147,7 +155,7 @@ export async function handleWorkerRequest(
       url.pathname === '/mcp.md'
       && (request.method === 'GET' || request.method === 'HEAD')
     ) {
-      return machineGuideResponse(request.method, machineMcpGuide);
+      return machineGuideResponse(request.method, machineMcpGuide, url.origin);
     }
     /* Alt site giriş kapısının keşif adresleri (Plan 008).
      *
